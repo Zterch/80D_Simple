@@ -1,0 +1,149 @@
+C51 COMPILER V9.60.0.0   DS18B20                                                           11/21/2026 20:20:12 PAGE 1   
+
+
+C51 COMPILER V9.60.0.0, COMPILATION OF MODULE DS18B20
+OBJECT MODULE PLACED IN DS18B20.obj
+COMPILER INVOKED BY: D:\EmbededSystem\keil5\C51\BIN\C51.EXE source\DS18B20.c LARGE OPTIMIZE(7,SPEED) BROWSE DEBUG OBJECT
+                    -EXTEND PRINT(.\DS18B20.lst) TABS(2) OBJECT(DS18B20.obj)
+
+line level    source
+
+   1          #include "include/DS18B20.H"
+   2          
+   3          // 如果你的硬件已经接了上拉电阻，这里直接复用 P3.7
+   4          sbit DQ = P3^7; 
+   5          
+   6          void DS18B20_DelayUs(uint us)
+   7          {
+   8   1          while(us--)
+   9   1          {
+  10   2              _nop_(); _nop_(); _nop_(); _nop_(); _nop_(); 
+  11   2          }
+  12   1      }
+  13          
+  14          void DS18B20_DelayMs(uint ms)
+  15          {
+  16   1          uint i, j;
+  17   1          for(i = 0; i < ms; i++)
+  18   1              for(j = 0; j < 1000; j++); 
+  19   1      }
+  20          
+  21          void DS18B20_GPIO_Init(void)
+  22          {
+  23   1          P3MDOUT &= ~0x80; // P3.7 配置为开漏
+  24   1          DQ = 1; 
+  25   1      }
+  26          
+  27          uchar DS18B20_Reset(void) // 修改：uint8_t 改 uchar
+  28          {
+  29   1          uchar presence;       // 修改：uint8_t 改 uchar
+  30   1          EA = 0; 
+  31   1      
+  32   1          DQ = 0; 
+  33   1          DS18B20_DelayUs(480); 
+  34   1          DQ = 1; 
+  35   1          DS18B20_DelayUs(60); 
+  36   1          
+  37   1          presence = DQ; 
+  38   1          
+  39   1          DS18B20_DelayUs(240); 
+  40   1      
+  41   1          EA = 1; 
+  42   1          return presence; 
+  43   1      }
+  44          
+  45          void DS18B20_WriteByte(uchar dat) // 修改：uint8_t 改 uchar
+  46          {
+  47   1          uchar i; // 修改：uint8_t 改 uchar
+  48   1          EA = 0; 
+  49   1          for(i = 0; i < 8; i++)
+  50   1          {
+  51   2              DQ = 0;
+  52   2              _nop_(); _nop_(); 
+  53   2              if(dat & 0x01)
+  54   2              {
+C51 COMPILER V9.60.0.0   DS18B20                                                           11/21/2026 20:20:12 PAGE 2   
+
+  55   3                  DQ = 1; 
+  56   3                  DS18B20_DelayUs(60); 
+  57   3              }
+  58   2              else
+  59   2              {
+  60   3                  DS18B20_DelayUs(60); 
+  61   3                  DQ = 1; 
+  62   3              }
+  63   2              _nop_(); _nop_(); 
+  64   2              dat >>= 1;
+  65   2          }
+  66   1          EA = 1; 
+  67   1      }
+  68          
+  69          uchar DS18B20_ReadByte(void) // 修改：uint8_t 改 uchar
+  70          {
+  71   1          uchar i, dat = 0; // 修改：uint8_t 改 uchar
+  72   1          EA = 0; 
+  73   1          for(i = 0; i < 8; i++)
+  74   1          {
+  75   2              DQ = 0;
+  76   2              _nop_(); _nop_(); 
+  77   2              DQ = 1;           
+  78   2              _nop_(); _nop_(); 
+  79   2              _nop_(); _nop_(); _nop_(); 
+  80   2              dat >>= 1;
+  81   2              if(DQ) {
+  82   3                  dat |= 0x80;  
+  83   3              }
+  84   2              DS18B20_DelayUs(60); 
+  85   2          }
+  86   1          EA = 1; 
+  87   1          return dat;
+  88   1      }
+  89          
+  90          void Read_DS18B20_Temp(void)
+  91          {
+  92   1          uchar temp_lsb, temp_msb; // 修改：uint8_t 改 uchar
+  93   1          int raw_temp;             // 修改：int16_t 改 int (C51中int就是16位)
+  94   1          float actual_temp;
+  95   1      
+  96   1          if(DS18B20_Reset() != 0) 
+  97   1          {
+  98   2              temperature_HJ = 0; 
+  99   2              return;
+ 100   2          }
+ 101   1      
+ 102   1          DS18B20_WriteByte(0xCC); 
+ 103   1          DS18B20_WriteByte(0x44); 
+ 104   1      
+ 105   1          DS18B20_DelayMs(750);    
+ 106   1      
+ 107   1          if(DS18B20_Reset() != 0) return; 
+ 108   1      
+ 109   1          DS18B20_WriteByte(0xCC); 
+ 110   1          DS18B20_WriteByte(0xBE); 
+ 111   1      
+ 112   1          temp_lsb = DS18B20_ReadByte(); 
+ 113   1          temp_msb = DS18B20_ReadByte(); 
+ 114   1      
+ 115   1          // 组合数据
+ 116   1          raw_temp = (int)(((uint)temp_msb << 8) | temp_lsb);
+C51 COMPILER V9.60.0.0   DS18B20                                                           11/21/2026 20:20:12 PAGE 3   
+
+ 117   1          
+ 118   1          actual_temp = (float)raw_temp * 0.0625;
+ 119   1          
+ 120   1          temperature_HJ = (uint)(actual_temp * 10); 
+ 121   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    318    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =   ----       4
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

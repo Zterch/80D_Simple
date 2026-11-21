@@ -4,16 +4,16 @@
 
 
 
-
+volatile uchar key_val = 0; // 专门用来存键值，主循环只认它
 
 uchar *Ptr_Send = 0;  /*发送字符串指针*/
 uint SendCount = 0;   /*串口发送字节计数*/
-uchar busy = 0;       /*串口发送字节串完毕标志，=1 未完成=0已完成*/
-uint RevCount = 0;    /*串口接收字节计数*/
+volatile uchar busy = 0;       /*串口发送字节串完毕标志，=1 未完成=0已完成*/
+volatile uint RevCount = 0;    /*串口接收字节计数*/
  
-uchar idata rinterrupt=rinterrupt_No; 
-uchar idata rinterrupt_ld=rinterrupt_No;	  
-uchar idata rbuf[13];
+volatile  uchar idata rinterrupt=rinterrupt_No; 
+volatile  uchar idata rinterrupt_ld=rinterrupt_No;	  
+volatile uchar idata rbuf[13];
 
 
 
@@ -54,7 +54,7 @@ void UART0_Init( void )
    IE     |= 0x10;
 				  
 }
-
+/*
 static UART0_ISR( void ) interrupt 4
 {  
    EA = 0;
@@ -104,22 +104,99 @@ static UART0_ISR( void ) interrupt 4
     }
 	EA = 1;
 }
+*/
 
-void UART0_Send( unsigned char *buf, unsigned int size )
-{
-	while( busy );
-	Ptr_Send = buf;
-	SendCount = size;
-	SCON0 |= ( 1<<1 );
-	while( busy );
+/*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
+static UART0_ISR( void ) interrupt 4
+{  
+    if( SCON0 & ( 1<<1 ) ) // 发送中断
+    {
+        SCON0 &= ~( 1<<1 );
+        if( SendCount != 0 ) {
+            SBUF0 = *Ptr_Send++;
+            SendCount--;
+            busy = 1;
+        } else {
+            busy = 0;
+        }
+    }
+    if( SCON0 & ( 1<<0 ) ) // 接收中断
+    { 
+        uchar dat = SBUF0;
+        SCON0 &= ~( 1<<0 );
+
+        // --- 霸道版安全接收状态机 ---
+        if (dat == 0x5A) {
+            rbuf[0] = 0x5A;
+            RevCount = 1; // 只要遇到 5A，强行重置，不废话！
+        } 
+        else if (RevCount == 1) {
+            if (dat == 0xA5) {
+                rbuf[1] = 0xA5;
+                RevCount = 2;
+            } else {
+                RevCount = 0; // 不是 A5 直接丢弃
+            }
+        } 
+        else if (RevCount >= 2) {
+            rbuf[RevCount++] = dat;
+            
+            // 收到9个字节
+            if (RevCount == 9) {
+                // 1. 如果地址是 0x0050，说明是按键
+                if (rbuf[2]==0x06 && rbuf[3]==0x83 && rbuf[4]==0x00 && rbuf[5]==0x50) {
+                   
+											key_val = rbuf[8]; 
+											rinterrupt = rinterrupt_Yes;
+									
+                }
+								
+                // 2. 如果地址是 0x1040~0x1045，说明是参数自动上传
+                if (rbuf[4] == 0x10) {
+                    uint val = ((uint)rbuf[7] << 8) | rbuf[8]; 
+                    switch(rbuf[5]) {
+                        case 0x40: VP_Energy = val; break;
+                        case 0x41: VP_PulseW = val; break;
+                        case 0x42: VP_K      = val; break;
+                        case 0x43: VP_B      = val; break;
+                        case 0x44: VP_Volt   = val; break;
+                        case 0x45: VP_Base   = val; break;
+                    }
+										if (rbuf[5] >= 0x40 && rbuf[5] <= 0x45)
+											vp_params_dirty = 1;
+                }
+                RevCount = 0; 
+            }
+            // 收到13个字节（读时间）
+            else if (RevCount == 13) {
+                if (rbuf[2]==0x0A && rbuf[3]==0x81 && rbuf[4]==0x20 && rbuf[5]==0x07) {
+                    real_time_flag = 1;
+                }
+                RevCount = 0; 
+            }
+            else if (RevCount > 13) {
+                RevCount = 0; 
+            }
+        }
+    }
 }
 
-/*
-把数据写入 UART0 的发送缓冲寄存器。写这一下，硬件就开始发送了：
-起始位
-8 位数据（从 LSB 到 MSB）
-停止位
-发送完成后，硬件自动把 TI0 置 1，触发中断。*/
+// 多字节打包发送
+void UART0_Send( unsigned char *buf, unsigned int size ) 
+{
+    if (size == 0) return;
+    
+    while( busy ); 
+    Ptr_Send = buf;
+    SendCount = size;
+    busy = 1; 
+
+    SBUF0 = *Ptr_Send++; 
+    SendCount--;
+    
+    while( busy ); 
+}
+/*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
 void UART0_Senddata(unsigned char buf)
 {
 	while( busy );
@@ -128,6 +205,23 @@ void UART0_Senddata(unsigned char buf)
 	busy = 1;       //标记为忙状态。这一步很关键，它和中断配合完成同步。
 	while( busy );  //等待发送完成。中断触发后，busy 被清 0，这里才退出。
 }
+
+/*
+void UART0_Send( unsigned char *buf, unsigned int size )
+{
+	while( busy );
+	Ptr_Send = buf;
+	SendCount = size;
+	SCON0 |= ( 1<<1 );
+	while( busy );
+}*/
+
+/*
+把数据写入 UART0 的发送缓冲寄存器。写这一下，硬件就开始发送了：
+起始位
+8 位数据（从 LSB 到 MSB）
+停止位
+发送完成后，硬件自动把 TI0 置 1，触发中断。*/
 
 void read_realtime(void)
 {
@@ -149,17 +243,29 @@ void read_realtime(void)
 要对变量进行读、写即可，指令集非常简单，用户只需用到82/83指令即可。*/
 
 //向迪文屏的系统参数寄存器（页0x03，地址0x00）写入数值0x07，命令屏幕切换到ID为0x07的页面。
-void change_picture(uchar pic_id)
+void change_picture(uchar pic_id)//5a a5 07 82 00 84 5a 01 00 01
 {
-	UART0_Senddata(0x5a);
-	UART0_Senddata(0xa5);
-    UART0_Senddata(0x04);
+	/*
+	UART0_Senddata(0x5a); //指令头
+	UART0_Senddata(0xa5);	//指令头
+    UART0_Senddata(0x07);  //数据长度
 	//下发：寄存器页面ID（0x00-0x08）+寄存器地址(0x00-0xFF)+写入的数据
-  //0x80 指定地址开始写数据串到寄存器。
-	UART0_Senddata(0x80);
-	UART0_Senddata(0x03);
+	UART0_Senddata(0x82); // 写指令
+	UART0_Senddata(0x00); //变量地址高字节
+	UART0_Senddata(0x84); //变量地址低字节
+	UART0_Senddata(0x5a); //启动页面处理
+	UART0_Senddata(0x01);	
 	UART0_Senddata(0x00);
-	UART0_Senddata(pic_id);
+	UART0_Senddata(pic_id);*/
+  // 1. 先用常量把数组填满，最后一个字节先填 0x00
+    unsigned char cmd[10] = {0x5A, 0xA5, 0x07, 0x82, 0x00, 0x84, 0x5A, 0x01, 0x00, 0x00};
+    
+    // 2. 再把变量 pic_id 赋给数组的最后一个元素
+    cmd[9] = pic_id; 
+    
+    // 3. 一次性发送出去
+    UART0_Send(cmd, 10);
+
 
 }
 
@@ -346,8 +452,53 @@ void Display_power_right ( uint EnergyByte )
 
 
 
+void Show_DaiJi_Status(void)
+{
+    // 基础框架：5A A5 长度 82 10 32
+    UART0_Senddata(0x5A);
+    UART0_Senddata(0xA5);
+    UART0_Senddata(14 + 3); // 长度 = 14数据 + 3控制字
+    UART0_Senddata(0x82);
+    UART0_Senddata(0x10);
+    UART0_Senddata(0x32);
+    
+    // 1. 手动发送“待”字的 GBK 编码
+    UART0_Senddata(0xB4);
+    UART0_Senddata(0xFD);
+    
+    // 2. 发送剩下的“机状态”和空格
+    UART0_Send("机状态      ", 12); 
+}
+/*ZZZZZZZZZZZZZZZZZZZZZZZZZZterch***********/
+void Show_IntoDaiJi_Status(void)
+{
+    // 基础框架：5A A5 长度 82 10 32
+    UART0_Senddata(0x5A);
+    UART0_Senddata(0xA5);
+    UART0_Senddata(14 + 3); // 长度 = 14数据 + 3控制字
+    UART0_Senddata(0x82);
+    UART0_Senddata(0x10);
+    UART0_Senddata(0x32);
+    
+		UART0_Send("进入",4);
+		UART0_Senddata(0xB4);//待
+		UART0_Senddata(0xFD);
+		UART0_Send("机状态  ",8);
+}
 
-
+void Show_IntoZhunBei_Status(void)
+{
+    // 基础框架：5A A5 长度 82 10 32
+    UART0_Senddata(0x5A);
+    UART0_Senddata(0xA5);
+    UART0_Senddata(14 + 3); // 长度 = 14数据 + 3控制字
+    UART0_Senddata(0x82);
+    UART0_Senddata(0x10);
+    UART0_Senddata(0x32);
+    
+		UART0_Send("进入准备状态  ",14);
+}
+/*ZZZZZZZZZZZZZZZZZZZZZZZZZZterch***********/
 void fnShowdaiji(void)
 {
 	UART0_Senddata(0x5a);
@@ -377,9 +528,9 @@ void fnShowzhunbei(void)
 
 void MF_1fnshow(void){
 
-    UART0_Senddata(0x5a);
+  UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
-    UART0_Senddata(17);
+  UART0_Senddata(17);
 	UART0_Senddata(0x82);
 	UART0_Senddata(0x08);
 	UART0_Senddata(0xD0);
@@ -436,6 +587,7 @@ void MF_1fnshow(void){
 	}
 }
 
+/*
 void fnShowStatus(void)
 {	   
 	P6status=P6;
@@ -533,6 +685,41 @@ void fnShowStatus(void)
 	UART0_Senddata(0x0A);
 
 
+}*/
+// 通用发送 0 或 1 的小函数
+void Send_Status_Byte(uint vp_addr, uchar state)
+{
+    UART0_Senddata(0x5a);
+    UART0_Senddata(0xa5);
+    UART0_Senddata(0x05);
+    UART0_Senddata(0x82);
+    UART0_Senddata(vp_addr / 256);
+    UART0_Senddata(vp_addr % 256);
+    UART0_Senddata(0x00);
+    UART0_Senddata(state); // 发送 0 或 1
+}
+
+void fnShowStatus(void)
+{
+    // 必须先读取引脚状态到缓存变量
+    P6status = P6;
+    P5status = P5;
+    P4status = P4;
+
+    // 逐个发送状态（如果引脚为1，则发1；如果是0，则发0）
+    Send_Status_Byte(VP_POV,    SDY_A);
+    Send_Status_Byte(VP_POT,    SDY_B);
+    Send_Status_Byte(VP_STY,    SWGZ0);
+    Send_Status_Byte(VP_STG,    COVER);
+    Send_Status_Byte(VP_SGX,    SGX);
+    Send_Status_Byte(VP_SLS,    SLS);
+    Send_Status_Byte(VP_SYR,    SYR_A);
+    Send_Status_Byte(VP_SJTA0,  SJTA0);
+    Send_Status_Byte(VP_SJTA1,  SJTA1);
+    Send_Status_Byte(VP_SJTB0,  SDWA);
+    Send_Status_Byte(VP_SJTB1,  SGWA);
+    Send_Status_Byte(VP_SLQSLA, SLQSL_A);
+    Send_Status_Byte(VP_SLQSLB, SLQSL_B);
 }
 
 
@@ -549,7 +736,7 @@ void Display_dianji_Fre(uchar cc )
 
 }
 
-
+/*
 void fnShowMaskByte (void)
 {
 
@@ -591,6 +778,19 @@ void fnShowMaskByte (void)
 	UART0_Senddata(MB_SGX|0x30);		
 
 
+}
+*/
+void fnShowMaskByte (void)
+{
+    // 对应你新界面的 7 个方框
+    // 注意：地址 0x1020~0x1026 是我上一轮建议的，如果你在DGUS里用了别的，请改成你的
+    Send_Status_Byte(0x1020, MB_SGZ_ABW); 
+    Send_Status_Byte(0x1021, MB_SGX);
+    Send_Status_Byte(0x1022, MB_SLS);
+    Send_Status_Byte(0x1023, MB_SLQSL_AB);
+    Send_Status_Byte(0x1024, MB_SDY_AB);
+    Send_Status_Byte(0x1025, MB_ST_YC);   // 或 MB_SYM，看你的物理定义
+    Send_Status_Byte(0x1026, MB_SYR_AB);
 }
 
 void Display_feedback_volt(void )
@@ -680,7 +880,6 @@ void Display_SetChangVolt_B(uint cc )
 	UART0_Senddata(0x40);
 	UART0_Senddata(cc/256);
 	UART0_Senddata(cc%256);
-
 	
 }
 
@@ -801,14 +1000,14 @@ void fnshowDaiJi_JiaoZhun(void){
 
 void fnshowzhiliao_JiaoZhun(void){
 
-    UART0_Senddata(0x5a);
+  UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
-    UART0_Senddata(17);
+  UART0_Senddata(17);
 	UART0_Senddata(0x82);
 	UART0_Senddata(0x0c);
 	UART0_Senddata(0x50);   	
 	if ( SJTA0==1&&SJTA1==0){
-    	UART0_Send("激光",4);
+    UART0_Send("激光",4);
 		UART0_Senddata(0xD5);//
 		UART0_Senddata(0xFD);
 		UART0_Send("在发射  ",8);

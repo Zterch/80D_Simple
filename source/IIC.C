@@ -45,6 +45,7 @@ void write_data(unsigned char chip, unsigned int wordadr, uchar *dat, unsigned c
    }	 
  }
 
+ /*
 void   read_data(unsigned char chip, unsigned int wordadr, uchar *dat, unsigned char number)
 {	
 	 SI = 0;
@@ -64,7 +65,48 @@ void   read_data(unsigned char chip, unsigned int wordadr, uchar *dat, unsigned 
    	eeprom_eror();
    	eeprom_err=0;
    }
+}*/
+/*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
+void read_data(unsigned char chip, unsigned int wordadr, uchar *dat, unsigned char number)
+{	
+   unsigned int timeout = 0; // 【新增】超时计数
+   SI = 0;
+   SMB_num = number;          
+   
+   while (SM_BUSY) {
+       if (++timeout > 3000) { // 【新增】如果等太久，强制退出
+           eeprom_err = 1; 
+           SM_BUSY = 0; 
+           return; 
+       }
+   }
+   
+   SM_BUSY = 1;               
+   read_sign = 1;             
+   read_flg = 1;
+   chip_addr = chip & 0xfe;  
+   start_adr = wordadr;       
+   SMB_Dat = dat;    
+   STO = 0;
+   STA = 1; 
+   AA = 1;
+   
+   timeout = 0;
+   while (SM_BUSY) {
+       if (++timeout > 5000) { // 【新增】如果等太久，强制复位总线并退出
+           eeprom_err = 1; 
+           SM_BUSY = 0; 
+           STO = 1; // 发停止位复位总线
+           return; 
+       }
+   }
+   
+   if(eeprom_err){
+   	   eeprom_eror();
+   	   eeprom_err=0;
+   }
 }
+/*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
 
 
 

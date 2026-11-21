@@ -1,30 +1,34 @@
 #include "include\includes.h"
 
-void fnDischangVolt_OutPut_uiA(uint ss)   //最大输入为 2400
+/* Calibrated from the disconnected board: DAC code 1024 gives CVOL 2400 mV.
+ * Supply protocol: 0..800 V is commanded by 0..4600 mV.
+ * Round down the maximum DAC code; the zener is not the voltage scaling element.
+ */
+#define CVOL_CAL_DAC_CODE 1024UL
+#define CVOL_CAL_MV       2400UL
+#define CVOL_MAX_MV       4600UL
+#define CVOL_MAX_DAC_CODE (CVOL_MAX_MV * CVOL_CAL_DAC_CODE / CVOL_CAL_MV)
+
+static uint SupplyVoltageToDAC(uint voltage)
 {
-  float fldata;
-   if (ss>800)
-	 {
-		ss = 800;//800v
-	 }
-  fldata = (float)ss/1152.0;
-  ss = (uint)(4095.0*fldata);
-  DAC0L = ss%256;    // 电压基准2.4v (ss*4096/24/4)%256		  由于AB放电顺序问题，将输出控制颠倒
-  DAC0H = ss/256;
+    if (voltage > 800) voltage = 800;
+    return (uint)((ulong)voltage * CVOL_MAX_DAC_CODE / 800UL);
 }
 
-void fnDischangVolt_OutPut_uiB(uint ss)   //最大输入为 2400
+void fnDischangVolt_OutPut_uiA(uint voltage)
 {
-  float fldata;
-   if (ss>800)
-	 {
-		ss = 800;//800v
-	 }
-  fldata = (float)ss/1152.0;
-  ss = (uint)(4095.0*fldata);
- 
-  DAC1L = ss%256;    // 电压基准2.4v (ss*4096/24/4)%256 
-  DAC1H = ss/256;
+    uint dac_value;
+    dac_value = SupplyVoltageToDAC(voltage);
+    DAC0L = (uchar)dac_value;
+    DAC0H = (uchar)(dac_value >> 8);
+}
+
+void fnDischangVolt_OutPut_uiB(uint voltage)
+{
+    uint dac_value;
+    dac_value = SupplyVoltageToDAC(voltage);
+    DAC1L = (uchar)dac_value;
+    DAC1H = (uchar)(dac_value >> 8);
 }
 
 void DAC0_Init(void)

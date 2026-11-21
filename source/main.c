@@ -39,7 +39,6 @@ ONF=0	指示光闪
 ONF=1  FLS=1	指示光灭
 ONF=1  FLS=0	
 
-
 */
 
 uchar DaiJi (void);
@@ -1959,6 +1958,7 @@ HiFre_End:						PULSE = 0;
 
 
 /*timecount++;//50us加一，tf0溢出20次为1ms；counter单位是ms，电机周期的4分之一时间;count1ms实际上是50us加1，从放电瞬间开始加*/
+#if 0
 void T0_int (void) interrupt 1
 {
    	TR0=0;
@@ -1998,10 +1998,72 @@ void T0_int (void) interrupt 1
 		}
 
 }
+#endif
+
+void T0_int (void) interrupt 1
+{
+    if (open_loop_scheduler_active)
+    {
+        OpenLoopTimer0Edge();
+        return;
+    }
+
+	TR0 = 0;
+	TL0 = (65536-92)%256;
+	TH0 = (65536-92)/256;
+	TF0 = 0;
+	count50us++;
+
+	if (!Pulse_time_flag)
+	{
+		ET0 = 0;
+		return;
+	}
+
+	if (!double_pluse_flag)
+	{
+		if (count50us >= Pulse_time)
+		{
+			PULSE = 0;
+			Pulse_time_flag = 0;
+			TotalPulse_U++;
+			CurPulse++;
+			ucDischangingDianJi_T2overflows = 0;
+			ET0 = 0;
+			return;
+		}
+	}
+	else
+	{
+		if (count50us >= Pulse_time && count50us < Pulse_jiange)
+			PULSE = 0;
+		if (count50us >= Pulse_jiange && count50us < (uint)(Pulse_jiange + Pulse_time2))
+		{
+			CNL = 0;
+			PULSE = 1;
+		}
+		if (count50us >= (uint)(Pulse_jiange + Pulse_time2))
+		{
+			PULSE = 0;
+			Pulse_time_flag = 0;
+			TotalPulse_U++;
+			CurPulse++;
+			ucDischangingDianJi_T2overflows = 0;
+			ET0 = 0;
+			return;
+		}
+	}
+	TR0 = 1;
+}
 
 /*TF2溢出时间为0.03555556s，T2走一步时间为0.542us，5hz-20hz电机周期为200--50ms*/
 void T2_int (void) interrupt 5
 {
+    if (open_loop_scheduler_active)
+    {
+        OpenLoopTimer2Tick();
+        return;
+    }
 
 
 	if ( biChoiceT2Fun==T2Fun1 )
@@ -2085,6 +2147,7 @@ void T2_int (void) interrupt 5
 void T3_int (void) interrupt 14
 {
   TMR3CN   &= 0x7F;
+  open_loop_10ms_tick++;
   am2302_timeflg++;
   if(am2302_timeflg>=50){
      am2302_timeflg=0;

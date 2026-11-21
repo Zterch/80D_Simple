@@ -1,10 +1,10 @@
-C51 COMPILER V9.60.0.0   CHECK                                                             09/30/2026 09:26:26 PAGE 1   
+C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE CHECK
 OBJECT MODULE PLACED IN check.obj
-COMPILER INVOKED BY: C:\Zterch_Used\keil\C51\BIN\C51.EXE source\check.C LARGE OPTIMIZE(7,SPEED) BROWSE DEBUG OBJECTEXTEN
-                    -D PRINT(.\check.lst) TABS(2) OBJECT(check.obj)
+COMPILER INVOKED BY: D:\EmbededSystem\keil5\C51\BIN\C51.EXE source\check.C LARGE OPTIMIZE(7,SPEED) BROWSE DEBUG OBJECTEX
+                    -TEND PRINT(.\check.lst) TABS(2) OBJECT(check.obj)
 
 line level    source
 
@@ -44,604 +44,603 @@ line level    source
   34          void CheckPowerOn(void)
   35          {
   36   1      
-  37   1      
-  38   1        /*读取状态信号*/
-  39   1        P4status = P4;
-  40   1        P6status = P6;
-  41   1        P5status = P5;
-  42   1      
-  43   1          /*检测水温[ 常温10~30]  ST1是低温标志，ST2是高温标志*/
-  44   1        if (MB_ST_YC)
-  45   1        {
-  46   2          if (!(SDWA==0&&SGWA==1))   //水温故障，进一步判断
-  47   2          {
-  48   3            if (SGWA==0)   //水温> 35C 
-  49   3            {
-  50   4                halt();
-  51   4              LCD_WatertemDanger();
-  52   4              while (1)
-  53   4              {
-  54   5                  Alarm(sound3);
-C51 COMPILER V9.60.0.0   CHECK                                                             09/30/2026 09:26:26 PAGE 2   
+  37   1        /*读取状态信号*/
+  38   1        P4status = P4;
+  39   1        P6status = P6;
+  40   1        P5status = P5;
+  41   1      
+  42   1          /*检测水温[ 常温10~30]  ST1是低温标志，ST2是高温标志*/
+  43   1        if (MB_ST_YC)
+  44   1        {
+  45   2          if (!(SDWA==0&&SGWA==1))   //水温故障，进一步判断
+  46   2          {
+  47   3            if (SGWA==0)   //水温> 35C 
+  48   3            {
+  49   4                halt();
+  50   4              LCD_WatertemDanger();
+  51   4              while (1)
+  52   4              {
+  53   5                  Alarm(sound3);
+  54   5                  Delay_5s();
+C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 2   
 
-  55   5                  Delay_5s();
-  56   5              }   
-  57   4            }
-  58   3            else if (SDWA==1)  //水温<=5C
-  59   3            {
-  60   4              halt();
-  61   4              CJDQ = JDQ_Close; //压缩机断电  
-  62   4              LCD_WatertemisFalling( );
-  63   4              while (1)
-  64   4              {
-  65   5                  Alarm(sound3);
-  66   5                  Delay_5s();
-  67   5              }
-  68   4            }
-  69   3      
-  70   3            if(am2302flg){
-  71   4                am2302flg=0;
-  72   4              RH_HJ();
-  73   4                if(temperature_HJ>290&&temperature_HJ<=350){
-  74   5                 shuiwen_chuli=01;
-  75   5              }else if(temperature_HJ<=290&&temperature_HJ>230){
-  76   5                 shuiwen_chuli=03;
-  77   5              }else if(temperature_HJ<=230&&temperature_HJ>=100){
-  78   5                 shuiwen_chuli=07;
-  79   5              }
-  80   4                
-  81   4            }
-  82   3          }  
-  83   2        }
-  84   1      
-  85   1        /*检测水流量A [ 应为通      ]*/
-  86   1        /*检测水流量B [ 应为通      ]*/
-  87   1        if(MB_SLQSL_AB==Check_Enable)
-  88   1        {
-  89   2          if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
-  90   2          {
-  91   3            Delay_100us();
-  92   3            P5status = P5;
-  93   3            if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
-  94   3            {
-  95   4              Delay_100us();
-  96   4              P5status = P5;
-  97   4              if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
-  98   4              {
-  99   5                halt();
- 100   5                CJDQ = JDQ_Close; //压缩机断电
- 101   5                LCD_WaterSteamError();
- 102   5                while (1)
- 103   5                {
- 104   6                  Alarm(sound3);
- 105   6                  Delay_5s();
- 106   6                }
- 107   5              }
- 108   4            }
- 109   3          }
- 110   2        }
- 111   1        
- 112   1        /*检测电源A   [ 应为正常]*/
- 113   1        /*检测电源B   [ 应为正常]*/
- 114   1        if (MB_SDY_AB==Check_Enable)
- 115   1        {
- 116   2          if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
-C51 COMPILER V9.60.0.0   CHECK                                                             09/30/2026 09:26:26 PAGE 3   
+  55   5              }   
+  56   4            }
+  57   3            else if (SDWA==1)  //水温<=5C
+  58   3            {
+  59   4              halt();
+  60   4              CJDQ = JDQ_Close; //压缩机断电  
+  61   4              LCD_WatertemisFalling( );
+  62   4              while (1)
+  63   4              {
+  64   5                  Alarm(sound3);
+  65   5                  Delay_5s();
+  66   5              }
+  67   4            }
+  68   3      
+  69   3            if(am2302flg){
+  70   4                am2302flg=0;
+  71   4              RH_HJ();
+  72   4                if(temperature_HJ>290&&temperature_HJ<=350){
+  73   5                 shuiwen_chuli=01;
+  74   5              }else if(temperature_HJ<=290&&temperature_HJ>230){
+  75   5                 shuiwen_chuli=03;
+  76   5              }else if(temperature_HJ<=230&&temperature_HJ>=100){
+  77   5                 shuiwen_chuli=07;
+  78   5              }
+  79   4                
+  80   4            }
+  81   3          }  
+  82   2        }
+  83   1      
+  84   1        /*检测水流量A [ 应为通      ]*/
+  85   1        /*检测水流量B [ 应为通      ]*/
+  86   1        if(MB_SLQSL_AB==Check_Enable)
+  87   1        {
+  88   2          if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
+  89   2          {
+  90   3            Delay_100us();
+  91   3            P5status = P5;
+  92   3            if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
+  93   3            {
+  94   4              Delay_100us();
+  95   4              P5status = P5;
+  96   4              if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
+  97   4              {
+  98   5                halt();
+  99   5                CJDQ = JDQ_Close; //压缩机断电
+ 100   5                LCD_WaterSteamError();
+ 101   5                while (1)
+ 102   5                {
+ 103   6                  Alarm(sound3);
+ 104   6                  Delay_5s();
+ 105   6                }
+ 106   5              }
+ 107   4            }
+ 108   3          }
+ 109   2        }
+ 110   1        
+ 111   1        /*检测电源A   [ 应为正常]*/
+ 112   1        /*检测电源B   [ 应为正常]*/
+ 113   1        if (MB_SDY_AB==Check_Enable)
+ 114   1        {
+ 115   2          if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
+ 116   2          {
+C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 3   
 
- 117   2          {
- 118   3            Delay_100us();
- 119   3            P6status=P6;
- 120   3            if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
- 121   3            {
- 122   4              Delay_100us();
- 123   4              P6status=P6;
- 124   4              if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
- 125   4              {
- 126   5                halt();
- 127   5                CJDQ = JDQ_Close; //压缩机断电
- 128   5                LCD_PowerError();
- 129   5                while (1)
- 130   5                {
- 131   6                  Alarm(sound3);
- 132   6                  Delay_5s();
- 133   6                }
- 134   5              }
- 135   4            }
- 136   3          }
- 137   2        }
- 138   1          
- 139   1      
- 140   1        /*检测门锁[ 关闭    ]*/
- 141   1        if (MB_SLS==Check_Enable)
- 142   1        {
- 143   2          if (SLS==SLS_open)
- 144   2          {
- 145   3            Delay_100us();
- 146   3            P4status=P4;
- 147   3            if (SLS==SLS_open)
- 148   3            {
- 149   4              Delay_100us();
- 150   4              P4status=P4;
- 151   4              if (SLS==SLS_open)
- 152   4              {
- 153   5                LCD_CloseDoor();
- 154   5                    while( SLS==SLS_open )
- 155   5                  {/*SLS=0，即门开启*/
- 156   6                    Alarm (sound3);
- 157   6                    Delay_1s();
- 158   6                    P4status=P4;
- 159   6                  }
- 160   5                LCDzhiliaojizijian();
- 161   5                
- 162   5              }
- 163   4            }
- 164   3          }
- 165   2        }
- 166   1      
- 167   1        /*检测光纤[ 插入    ]*/
- 168   1        if (MB_SGX==Check_Enable)
- 169   1        {
- 170   2          if (SGX==SGX_renegade)
- 171   2          {
- 172   3            Delay_100us();
- 173   3            P4status=P4;
- 174   3            if (SGX==SGX_renegade)
- 175   3            {
- 176   4              Delay_100us();
- 177   4              P4status=P4;
- 178   4              if (SGX==SGX_renegade)
-C51 COMPILER V9.60.0.0   CHECK                                                             09/30/2026 09:26:26 PAGE 4   
+ 117   3            Delay_100us();
+ 118   3            P6status=P6;
+ 119   3            if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
+ 120   3            {
+ 121   4              Delay_100us();
+ 122   4              P6status=P6;
+ 123   4              if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
+ 124   4              {
+ 125   5                halt();
+ 126   5                CJDQ = JDQ_Close; //压缩机断电
+ 127   5                LCD_PowerError();
+ 128   5                while (1)
+ 129   5                {
+ 130   6                  Alarm(sound3);
+ 131   6                  Delay_5s();
+ 132   6                }
+ 133   5              }
+ 134   4            }
+ 135   3          }
+ 136   2        }
+ 137   1          
+ 138   1      
+ 139   1        /*检测门锁[ 关闭    ]*/
+ 140   1        if (MB_SLS==Check_Enable)
+ 141   1        {
+ 142   2          if (SLS==SLS_open)
+ 143   2          {
+ 144   3            Delay_100us();
+ 145   3            P4status=P4;
+ 146   3            if (SLS==SLS_open)
+ 147   3            {
+ 148   4              Delay_100us();
+ 149   4              P4status=P4;
+ 150   4              if (SLS==SLS_open)
+ 151   4              {
+ 152   5                LCD_CloseDoor();
+ 153   5                    while( SLS==SLS_open )
+ 154   5                  {/*SLS=0，即门开启*/
+ 155   6                    Alarm (sound3);
+ 156   6                    Delay_1s();
+ 157   6                    P4status=P4;
+ 158   6                  }
+ 159   5                LCDzhiliaojizijian();
+ 160   5                
+ 161   5              }
+ 162   4            }
+ 163   3          }
+ 164   2        }
+ 165   1      
+ 166   1        /*检测光纤[ 插入    ]*/
+ 167   1        if (MB_SGX==Check_Enable)
+ 168   1        {
+ 169   2          if (SGX==SGX_renegade)
+ 170   2          {
+ 171   3            Delay_100us();
+ 172   3            P4status=P4;
+ 173   3            if (SGX==SGX_renegade)
+ 174   3            {
+ 175   4              Delay_100us();
+ 176   4              P4status=P4;
+ 177   4              if (SGX==SGX_renegade)
+ 178   4              {
+C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 4   
 
- 179   4              {
- 180   5      
- 181   5                LCD_InsertFiber();
- 182   5                  while ( SGX==SGX_renegade )
- 183   5                  {/*SGX=0，光纤故障*/
- 184   6                    Alarm (sound3);
- 185   6                    Delay_1s();
- 186   6                    P4status=P4;
- 187   6                  }
- 188   5                LCDzhiliaojizijian();
- 189   5      
- 190   5              }
- 191   4            }
- 192   3          }
- 193   2        }
- 194   1        
- 195   1          if (MB_SGX==Check_Enable)
- 196   1        {
- 197   2      //    check_GX_init();
- 198   2        }
- 199   1        
- 200   1          /*检测脚踏[ 非踏下  ]*/
- 201   1        if(!(SJTA0==0&&SJTA1==0))
- 202   1        {/*若SJT1=1  并且SJT2=0的状态不成立*//*即踏下位置或者脚踏开关未连接*/
- 203   2          LCD_CheckFeetSwitch();
- 204   2            while(!(SJTA0==0&&SJTA1==0))
- 205   2          {
- 206   3            Alarm(sound3);
- 207   3            Delay_1s();
- 208   3            P4status=P4;
- 209   3      
- 210   3          }
- 211   2          LCDzhiliaojizijian();
- 212   2      
- 213   2        }
- 214   1        
- 215   1        /*检测反馈[ <0.1v]*/
- 216   1        CNL=1;   //将反馈电压泄放 清零
- 217   1        oneEnergy = 0;
- 218   1        adstart(0);   //启动ADC能量检测
- 219   1          while(adc0_flag==0);
- 220   1          adc0_flag=0;
- 221   1          while ( oneEnergy>KEVLimited )
- 222   1          {
- 223   2            /*[LCD]系统故障3，即开机能量不为0*/
- 224   2            SysFault(3);
- 225   2            Alarm(sound3);
- 226   2            Delay_1s();
- 227   2            adstart(0);   //启动ADC能量检测
- 228   2              while(adc0_flag==0);
- 229   2              adc0_flag=0;
- 230   2      
- 231   2          }
- 232   1        LCDzhiliaojizijian();
- 233   1        return;
- 234   1      }
+ 179   5      
+ 180   5                LCD_InsertFiber();
+ 181   5                  while ( SGX==SGX_renegade )
+ 182   5                  {/*SGX=0，光纤故障*/
+ 183   6                    Alarm (sound3);
+ 184   6                    Delay_1s();
+ 185   6                    P4status=P4;
+ 186   6                  }
+ 187   5                LCDzhiliaojizijian();
+ 188   5      
+ 189   5              }
+ 190   4            }
+ 191   3          }
+ 192   2        }
+ 193   1        
+ 194   1          if (MB_SGX==Check_Enable)
+ 195   1        {
+ 196   2      //    check_GX_init();
+ 197   2        }
+ 198   1        
+ 199   1          /*检测脚踏[ 非踏下  ]*/
+ 200   1        if(!(SJTA0==0&&SJTA1==0))
+ 201   1        {/*若SJT1=1  并且SJT2=0的状态不成立*//*即踏下位置或者脚踏开关未连接*/
+ 202   2          LCD_CheckFeetSwitch();
+ 203   2            while(!(SJTA0==0&&SJTA1==0))
+ 204   2          {
+ 205   3            Alarm(sound3);
+ 206   3            Delay_1s();
+ 207   3            P4status=P4;
+ 208   3      
+ 209   3          }
+ 210   2          LCDzhiliaojizijian();
+ 211   2      
+ 212   2        }
+ 213   1        
+ 214   1        /*检测反馈[ <0.1v]*/
+ 215   1        CNL=1;   //将反馈电压泄放 清零
+ 216   1        oneEnergy = 0;
+ 217   1        adstart(0);   //启动ADC能量检测
+ 218   1          while(adc0_flag==0);
+ 219   1          adc0_flag=0;
+ 220   1          while ( oneEnergy>KEVLimited )
+ 221   1          {
+ 222   2            /*[LCD]系统故障3，即开机能量不为0*/
+ 223   2            SysFault(3);
+ 224   2            Alarm(sound3);
+ 225   2            Delay_1s();
+ 226   2            adstart(0);   //启动ADC能量检测
+ 227   2              while(adc0_flag==0);
+ 228   2              adc0_flag=0;
+ 229   2      
+ 230   2          }
+ 231   1        LCDzhiliaojizijian();
+ 232   1        return;
+ 233   1      }
+ 234          
  235          
  236          
- 237          
- 238          /*0--无故障 1--有可恢复故障*/
- 239          bool CheckZC_dai_zhun_Discharge ( void )/*以后补充代码*/
- 240          {
-C51 COMPILER V9.60.0.0   CHECK                                                             09/30/2026 09:26:26 PAGE 5   
+ 237          /*0--无故障 1--有可恢复故障*/
+ 238          bool CheckZC_dai_zhun_Discharge ( void )/*以后补充代码*/
+ 239          {
+ 240   1        /*读取状态信号*/
+C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 5   
 
- 241   1        /*读取状态信号*/
- 242   1        P4status = P4;
- 243   1        P6status = P6;
- 244   1        P5status = P5;
- 245   1      
- 246   1        /*检测水温[ 常温10~30]  ST1是低温标志，ST2是高温标志*/
- 247   1        if (MB_ST_YC)
- 248   1        {
- 249   2          if (!(SDWA==0&&SGWA==1))   //水温故障，进一步判断
- 250   2          {
- 251   3            if (SGWA==0)   //水温> 35C 
- 252   3            {
- 253   4                halt();
- 254   4              LCD_WatertemDanger();
- 255   4              while (1)
- 256   4              {
- 257   5                  Alarm(sound3);
- 258   5                  Delay_5s();
- 259   5              }   
- 260   4            }
- 261   3            else if (SDWA==1)  //水温<=5C
- 262   3            {
- 263   4              halt();
- 264   4              CJDQ = JDQ_Close; //压缩机断电  
- 265   4              LCD_WatertemisFalling( );
- 266   4              while (1)
- 267   4              {
- 268   5                  Alarm(sound3);
- 269   5                  Delay_5s();
- 270   5              }
- 271   4            }
- 272   3          }
- 273   2          if ( biDischanging==Dischanging_No ){
- 274   3      
- 275   3            if(am2302flg){
- 276   4                am2302flg=0;
- 277   4              RH_HJ();
- 278   4                if(temperature_HJ>290&&temperature_HJ<=350){
- 279   5                 shuiwen_chuli=01;
- 280   5              }else if(temperature_HJ<=290&&temperature_HJ>230){
- 281   5                 shuiwen_chuli=03;
- 282   5              }else if(temperature_HJ<=230&&temperature_HJ>=100){
- 283   5                 shuiwen_chuli=07;
- 284   5              }
- 285   4                
- 286   4            }
+ 241   1        P4status = P4;
+ 242   1        P6status = P6;
+ 243   1        P5status = P5;
+ 244   1      
+ 245   1        /*检测水温[ 常温10~30]  ST1是低温标志，ST2是高温标志*/
+ 246   1        if (MB_ST_YC)
+ 247   1        {
+ 248   2          if (!(SDWA==0&&SGWA==1))   //水温故障，进一步判断
+ 249   2          {
+ 250   3            if (SGWA==0)   //水温> 35C 
+ 251   3            {
+ 252   4                halt();
+ 253   4              LCD_WatertemDanger();
+ 254   4              while (1)
+ 255   4              {
+ 256   5                  Alarm(sound3);
+ 257   5                  Delay_5s();
+ 258   5              }   
+ 259   4            }
+ 260   3            else if (SDWA==1)  //水温<=5C
+ 261   3            {
+ 262   4              halt();
+ 263   4              CJDQ = JDQ_Close; //压缩机断电  
+ 264   4              LCD_WatertemisFalling( );
+ 265   4              while (1)
+ 266   4              {
+ 267   5                  Alarm(sound3);
+ 268   5                  Delay_5s();
+ 269   5              }
+ 270   4            }
+ 271   3          }
+ 272   2          if ( biDischanging==Dischanging_No ){
+ 273   3      
+ 274   3            if(am2302flg){
+ 275   4                am2302flg=0;
+ 276   4              RH_HJ();
+ 277   4                if(temperature_HJ>290&&temperature_HJ<=350){
+ 278   5                 shuiwen_chuli=01;
+ 279   5              }else if(temperature_HJ<=290&&temperature_HJ>230){
+ 280   5                 shuiwen_chuli=03;
+ 281   5              }else if(temperature_HJ<=230&&temperature_HJ>=100){
+ 282   5                 shuiwen_chuli=07;
+ 283   5              }
+ 284   4                
+ 285   4            }
+ 286   3      
  287   3      
- 288   3      
- 289   3          }
- 290   2             
- 291   2        }
- 292   1      
- 293   1        /*检测水流量A [ 应为通      ]*/
- 294   1        /*检测水流量B [ 应为通      ]*/
- 295   1        if(MB_SLQSL_AB==Check_Enable)
- 296   1        {
- 297   2          if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
- 298   2          {
- 299   3            Delay_100us();
- 300   3            P5status = P5;
- 301   3            if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
- 302   3            {
-C51 COMPILER V9.60.0.0   CHECK                                                             09/30/2026 09:26:26 PAGE 6   
+ 288   3          }
+ 289   2             
+ 290   2        }
+ 291   1      
+ 292   1        /*检测水流量A [ 应为通      ]*/
+ 293   1        /*检测水流量B [ 应为通      ]*/
+ 294   1        if(MB_SLQSL_AB==Check_Enable)
+ 295   1        {
+ 296   2          if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
+ 297   2          {
+ 298   3            Delay_100us();
+ 299   3            P5status = P5;
+ 300   3            if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
+ 301   3            {
+ 302   4              Delay_100us();
+C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 6   
 
- 303   4              Delay_100us();
- 304   4              P5status = P5;
- 305   4              if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
- 306   4              {
- 307   5                halt();
- 308   5                CJDQ = JDQ_Close; //压缩机断电
- 309   5                LCD_WaterSteamError();
- 310   5                while (1)
- 311   5                {
- 312   6                  Alarm(sound3);
- 313   6                  Delay_5s();
- 314   6                }
- 315   5              }
- 316   4            }
- 317   3          }
- 318   2        }
- 319   1        
- 320   1        /*检测电源A   [ 应为正常]*/
- 321   1        /*检测电源B   [ 应为正常]*/
- 322   1        if (MB_SDY_AB==Check_Enable)
- 323   1        {
- 324   2          if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
- 325   2          {
- 326   3            Delay_100us();
- 327   3            P6status=P6;
- 328   3            if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
- 329   3            {
- 330   4              Delay_100us();
- 331   4              P6status=P6;
- 332   4              if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
- 333   4              {
- 334   5                halt();
- 335   5                CJDQ = JDQ_Close; //压缩机断电
- 336   5                LCD_PowerError();
- 337   5                while (1)
- 338   5                {
- 339   6                  Alarm(sound3);
- 340   6                  Delay_5s();
- 341   6                }
- 342   5              }
- 343   4            }
- 344   3          }
- 345   2        }
+ 303   4              P5status = P5;
+ 304   4              if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
+ 305   4              {
+ 306   5                halt();
+ 307   5                CJDQ = JDQ_Close; //压缩机断电
+ 308   5                LCD_WaterSteamError();
+ 309   5                while (1)
+ 310   5                {
+ 311   6                  Alarm(sound3);
+ 312   6                  Delay_5s();
+ 313   6                }
+ 314   5              }
+ 315   4            }
+ 316   3          }
+ 317   2        }
+ 318   1        
+ 319   1        /*检测电源A   [ 应为正常]*/
+ 320   1        /*检测电源B   [ 应为正常]*/
+ 321   1        if (MB_SDY_AB==Check_Enable)
+ 322   1        {
+ 323   2          if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
+ 324   2          {
+ 325   3            Delay_100us();
+ 326   3            P6status=P6;
+ 327   3            if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
+ 328   3            {
+ 329   4              Delay_100us();
+ 330   4              P6status=P6;
+ 331   4              if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
+ 332   4              {
+ 333   5                halt();
+ 334   5                CJDQ = JDQ_Close; //压缩机断电
+ 335   5                LCD_PowerError();
+ 336   5                while (1)
+ 337   5                {
+ 338   6                  Alarm(sound3);
+ 339   6                  Delay_5s();
+ 340   6                }
+ 341   5              }
+ 342   4            }
+ 343   3          }
+ 344   2        }
+ 345   1      
  346   1      
- 347   1      
- 348   1        /*检测门锁[ 关闭    ]*/
- 349   1        if (MB_SLS==Check_Enable)
- 350   1        {
- 351   2          if (SLS==SLS_open)
- 352   2          {
- 353   3            Delay_100us();
- 354   3            P4status=P4;
- 355   3            if (SLS==SLS_open)
- 356   3            {
- 357   4              Delay_100us();
- 358   4              P4status=P4;
- 359   4              if (SLS==SLS_open)
- 360   4              {
- 361   5                LCD_CloseDoor();
- 362   5                if(Status==1){
- 363   6                    while( SLS==SLS_open )
- 364   6                  {/*SLS=0，即门开启*/
-C51 COMPILER V9.60.0.0   CHECK                                                             09/30/2026 09:26:26 PAGE 7   
+ 347   1        /*检测门锁[ 关闭    ]*/
+ 348   1        if (MB_SLS==Check_Enable)
+ 349   1        {
+ 350   2          if (SLS==SLS_open)
+ 351   2          {
+ 352   3            Delay_100us();
+ 353   3            P4status=P4;
+ 354   3            if (SLS==SLS_open)
+ 355   3            {
+ 356   4              Delay_100us();
+ 357   4              P4status=P4;
+ 358   4              if (SLS==SLS_open)
+ 359   4              {
+ 360   5                LCD_CloseDoor();
+ 361   5                if(Status==1){
+ 362   6                    while( SLS==SLS_open )
+ 363   6                  {/*SLS=0，即门开启*/
+ 364   7                    Alarm (sound3);
+C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 7   
 
- 365   7                    Alarm (sound3);
- 366   7                    Delay_1s();
- 367   7                    P4status=P4;
- 368   7                  }
- 369   6                  fnShowdaiji();
- 370   6                }else if(Status==2){        //准备或发射
- 371   6                   halt();
- 372   6                   CJDQ = JDQ_Close; //压缩机断电
- 373   6                   while (1)
- 374   6                  {
- 375   7                    Alarm(sound3);
- 376   7                    Delay_5s();
- 377   7                  }
- 378   6                }       
- 379   5      
- 380   5                
- 381   5              }
- 382   4            }
- 383   3          }
- 384   2        }
- 385   1      
- 386   1        /*检测光纤[ 插入    ]*/
- 387   1        if (MB_SGX==Check_Enable)
- 388   1        {
- 389   2          if (SGX==SGX_renegade)
- 390   2          {
- 391   3            Delay_100us();
- 392   3            P4status=P4;
- 393   3            if (SGX==SGX_renegade)
- 394   3            {
- 395   4              Delay_100us();
- 396   4              P4status=P4;
- 397   4              if (SGX==SGX_renegade)
- 398   4              {
- 399   5                
- 400   5                LCD_InsertFiber();
- 401   5                  if(Status==1){
- 402   6                  while ( SGX==SGX_renegade )
- 403   6                  {/*SGX=0，光纤故障*/
- 404   7                    Alarm (sound3);
- 405   7                    Delay_1s();
- 406   7                    P4status=P4;
- 407   7                  }
- 408   6                  fnShowdaiji();
- 409   6                 }else if(Status==2){       //准备或发射
- 410   6                     halt();
- 411   6                   CJDQ = JDQ_Close; //压缩机断电
- 412   6                   while (1)
- 413   6                  {
- 414   7                    Alarm(sound3);
- 415   7                    Delay_5s();
- 416   7                  }
- 417   6                }
- 418   5      
- 419   5              }
- 420   4            }
- 421   3          }
- 422   2        }
- 423   1        
- 424   1          if (MB_SGX==Check_Enable)
- 425   1        {
- 426   2      //    check_GX();
-C51 COMPILER V9.60.0.0   CHECK                                                             09/30/2026 09:26:26 PAGE 8   
+ 365   7                    Delay_1s();
+ 366   7                    P4status=P4;
+ 367   7                  }
+ 368   6                  fnShowdaiji();
+ 369   6                }else if(Status==2){        //准备或发射
+ 370   6                   halt();
+ 371   6                   CJDQ = JDQ_Close; //压缩机断电
+ 372   6                   while (1)
+ 373   6                  {
+ 374   7                    Alarm(sound3);
+ 375   7                    Delay_5s();
+ 376   7                  }
+ 377   6                }       
+ 378   5      
+ 379   5                
+ 380   5              }
+ 381   4            }
+ 382   3          }
+ 383   2        }
+ 384   1      
+ 385   1        /*检测光纤[ 插入    ]*/
+ 386   1        if (MB_SGX==Check_Enable)
+ 387   1        {
+ 388   2          if (SGX==SGX_renegade)
+ 389   2          {
+ 390   3            Delay_100us();
+ 391   3            P4status=P4;
+ 392   3            if (SGX==SGX_renegade)
+ 393   3            {
+ 394   4              Delay_100us();
+ 395   4              P4status=P4;
+ 396   4              if (SGX==SGX_renegade)
+ 397   4              {
+ 398   5                
+ 399   5                LCD_InsertFiber();
+ 400   5                  if(Status==1){
+ 401   6                  while ( SGX==SGX_renegade )
+ 402   6                  {/*SGX=0，光纤故障*/
+ 403   7                    Alarm (sound3);
+ 404   7                    Delay_1s();
+ 405   7                    P4status=P4;
+ 406   7                  }
+ 407   6                  fnShowdaiji();
+ 408   6                 }else if(Status==2){       //准备或发射
+ 409   6                     halt();
+ 410   6                   CJDQ = JDQ_Close; //压缩机断电
+ 411   6                   while (1)
+ 412   6                  {
+ 413   7                    Alarm(sound3);
+ 414   7                    Delay_5s();
+ 415   7                  }
+ 416   6                }
+ 417   5      
+ 418   5              }
+ 419   4            }
+ 420   3          }
+ 421   2        }
+ 422   1        
+ 423   1          if (MB_SGX==Check_Enable)
+ 424   1        {
+ 425   2      //    check_GX();
+ 426   2        }
+C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 8   
 
- 427   2        }
+ 427   1        
  428   1        
- 429   1        
- 430   1        if (MB_SGZ_ABW==Check_Enable)
- 431   1        {
- 432   2          if(Status==1){   /*检测光闸[ W关  ]*/
- 433   3          if (SWGZ0==SWGZ_open)
- 434   3          {
- 435   4            Delay_100us();
- 436   4            P6status=P6;
- 437   4            if (SWGZ0==SWGZ_open)
- 438   4            {
- 439   5              Delay_100us();
- 440   5              P6status=P6;
- 441   5              if (SWGZ0==SWGZ_open)
- 442   5              {
- 443   6                halt();
- 444   6                CJDQ = JDQ_Close; //压缩机断电
- 445   6                SysFault(54);
- 446   6                while (1)
- 447   6                {
- 448   7                  Alarm(sound3);
- 449   7                  Delay_5s();
- 450   7                }
- 451   6              }
- 452   5            }
- 453   4          }
- 454   3          }else if(Status==2){       /*检测光闸[ W开  ]*/
- 455   3          if (SWGZ0==SWGZ_close)
- 456   3          {
- 457   4            Delay_100us();
- 458   4            P6status=P6;
- 459   4            if (SWGZ0==SWGZ_close)
- 460   4            {
- 461   5              Delay_100us();
- 462   5              P6status=P6;
- 463   5              if (SWGZ0==SWGZ_close)
- 464   5              {
- 465   6                halt();
- 466   6                CJDQ = JDQ_Close; //压缩机断电
- 467   6                SysFault(54);
- 468   6                while (1)
- 469   6                {
- 470   7                  Alarm(sound3);
- 471   7                  Delay_5s();
- 472   7                }
- 473   6              }
- 474   5            }
- 475   4          }
- 476   3          }
- 477   2        }
- 478   1        
- 479   1        /*检测预燃状态*/
- 480   1        if (MB_SYR_AB==Check_Enable)
- 481   1        {
- 482   2          if(SYR_A==SYR_cancel || SYR_B==SYR_cancel)
- 483   2          {
+ 429   1        if (MB_SGZ_ABW==Check_Enable)
+ 430   1        {
+ 431   2          if(Status==1){   /*检测光闸[ W关  ]*/
+ 432   3          if (SWGZ0==SWGZ_open)
+ 433   3          {
+ 434   4            Delay_100us();
+ 435   4            P6status=P6;
+ 436   4            if (SWGZ0==SWGZ_open)
+ 437   4            {
+ 438   5              Delay_100us();
+ 439   5              P6status=P6;
+ 440   5              if (SWGZ0==SWGZ_open)
+ 441   5              {
+ 442   6                halt();
+ 443   6                CJDQ = JDQ_Close; //压缩机断电
+ 444   6                SysFault(54);
+ 445   6                while (1)
+ 446   6                {
+ 447   7                  Alarm(sound3);
+ 448   7                  Delay_5s();
+ 449   7                }
+ 450   6              }
+ 451   5            }
+ 452   4          }
+ 453   3          }else if(Status==2){       /*检测光闸[ W开  ]*/
+ 454   3          if (SWGZ0==SWGZ_close)
+ 455   3          {
+ 456   4            Delay_100us();
+ 457   4            P6status=P6;
+ 458   4            if (SWGZ0==SWGZ_close)
+ 459   4            {
+ 460   5              Delay_100us();
+ 461   5              P6status=P6;
+ 462   5              if (SWGZ0==SWGZ_close)
+ 463   5              {
+ 464   6                halt();
+ 465   6                CJDQ = JDQ_Close; //压缩机断电
+ 466   6                SysFault(54);
+ 467   6                while (1)
+ 468   6                {
+ 469   7                  Alarm(sound3);
+ 470   7                  Delay_5s();
+ 471   7                }
+ 472   6              }
+ 473   5            }
+ 474   4          }
+ 475   3          }
+ 476   2        }
+ 477   1        
+ 478   1        /*检测预燃状态*/
+ 479   1        if (MB_SYR_AB==Check_Enable)
+ 480   1        {
+ 481   2          if(SYR_A==SYR_cancel || SYR_B==SYR_cancel)
+ 482   2          {
+ 483   3            Delay_100us();
  484   3            Delay_100us();
  485   3            Delay_100us();
  486   3            Delay_100us();
- 487   3            Delay_100us();
- 488   3            P6status=P6;
-C51 COMPILER V9.60.0.0   CHECK                                                             09/30/2026 09:26:26 PAGE 9   
+ 487   3            P6status=P6;
+ 488   3            if(SYR_A==SYR_cancel || SYR_B==SYR_cancel)
+C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 9   
 
- 489   3            if(SYR_A==SYR_cancel || SYR_B==SYR_cancel)
- 490   3            {
+ 489   3            {
+ 490   4              Delay_100us();
  491   4              Delay_100us();
  492   4              Delay_100us();
  493   4              Delay_100us();
- 494   4              Delay_100us();
- 495   4              P6status=P6;
- 496   4              if(SYR_A==SYR_cancel || SYR_B==SYR_cancel)
- 497   4              {
- 498   5                halt();
- 499   5                CJDQ = JDQ_Close; //压缩机断电
- 500   5                if (biDischanging==Dischanging_Yes)
- 501   5                {
- 502   6                  SysFault(8);
- 503   6                }
- 504   5                else
- 505   5                {
- 506   6                  SysFault(6);
- 507   6                }
- 508   5                while (1)
- 509   5                {
- 510   6                  Alarm(sound3);
- 511   6                  Delay_5s();
- 512   6                }
- 513   5              }
- 514   4            }
- 515   3          }
- 516   2        }
- 517   1      
- 518   1          /*检测脚踏[ 非踏下  ]*/
- 519   1        if(Status==1){
- 520   2        if(!(SJTA0==0&&SJTA1==0))
- 521   2        {/*若SJT1=1  并且SJT2=0的状态不成立*//*即踏下位置或者脚踏开关未连接*/
- 522   3          LCD_CheckFeetSwitch();
- 523   3            while(!(SJTA0==0&&SJTA1==0))
- 524   3          {
- 525   4            Alarm(sound3);
- 526   4            Delay_1s();
- 527   4            P4status=P4;
- 528   4      
- 529   4          }
- 530   3          fnShowdaiji();
- 531   3      
- 532   3        }
- 533   2         }
+ 494   4              P6status=P6;
+ 495   4              if(SYR_A==SYR_cancel || SYR_B==SYR_cancel)
+ 496   4              {
+ 497   5                halt();
+ 498   5                CJDQ = JDQ_Close; //压缩机断电
+ 499   5                if (biDischanging==Dischanging_Yes)
+ 500   5                {
+ 501   6                  SysFault(8);
+ 502   6                }
+ 503   5                else
+ 504   5                {
+ 505   6                  SysFault(6);
+ 506   6                }
+ 507   5                while (1)
+ 508   5                {
+ 509   6                  Alarm(sound3);
+ 510   6                  Delay_5s();
+ 511   6                }
+ 512   5              }
+ 513   4            }
+ 514   3          }
+ 515   2        }
+ 516   1      
+ 517   1          /*检测脚踏[ 非踏下  ]*/
+ 518   1        if(Status==1){
+ 519   2        if(!(SJTA0==0&&SJTA1==0))
+ 520   2        {/*若SJT1=1  并且SJT2=0的状态不成立*//*即踏下位置或者脚踏开关未连接*/
+ 521   3          LCD_CheckFeetSwitch();
+ 522   3            while(!(SJTA0==0&&SJTA1==0))
+ 523   3          {
+ 524   4            Alarm(sound3);
+ 525   4            Delay_1s();
+ 526   4            P4status=P4;
+ 527   4      
+ 528   4          }
+ 529   3          fnShowdaiji();
+ 530   3      
+ 531   3        }
+ 532   2         }
+ 533   1      
  534   1      
- 535   1      
- 536   1          /*检测电机[ 无停转  ]*/
- 537   1          if ( biTestDianji==TestDianji )
- 538   1          {
- 539   2            if ( uiT2OverFlows>20 )
- 540   2            {
- 541   3              uiT2OverFlows = 0x00;
- 542   3      
- 543   3                halt();
- 544   3                CJDQ = JDQ_Close; //压缩机断电
- 545   3                SysFault(10);
- 546   3                while (1)
- 547   3                {
- 548   4                  Alarm(sound3);
- 549   4                  Delay_5s();
- 550   4                }
-C51 COMPILER V9.60.0.0   CHECK                                                             09/30/2026 09:26:26 PAGE 10  
+ 535   1          /*检测电机[ 无停转  ]*/
+ 536   1          if ( biTestDianji==TestDianji )
+ 537   1          {
+ 538   2            if ( uiT2OverFlows>20 )
+ 539   2            {
+ 540   3              uiT2OverFlows = 0x00;
+ 541   3      
+ 542   3                halt();
+ 543   3                CJDQ = JDQ_Close; //压缩机断电
+ 544   3                SysFault(10);
+ 545   3                while (1)
+ 546   3                {
+ 547   4                  Alarm(sound3);
+ 548   4                  Delay_5s();
+ 549   4                }
+ 550   3      
+C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 10  
 
- 551   3      
- 552   3            }
- 553   2          }
- 554   1      
- 555   1        return 0;
- 556   1      }
+ 551   3            }
+ 552   2          }
+ 553   1      
+ 554   1        return 0;
+ 555   1      }
+ 556          
  557          
- 558          
- 559          /*高频充放电过程中的重要检测*/
- 560          bool Check_Dischanging_1040 (void)
- 561          {
- 562   1        if ( ucDischangingDianJi_T2overflows>=20 )
- 563   1        {
- 564   2      
- 565   2          halt();
- 566   2          CJDQ = JDQ_Close; //压缩机断电
- 567   2          ucDischangingDianJi_T2overflows = 0x00;
- 568   2          SysFault(16);
- 569   2          while (1)
- 570   2          {
- 571   3            Alarm(sound3);
- 572   3            Delay_5s();
- 573   3          }
- 574   2        }
- 575   1        return 0;
- 576   1      }
+ 558          /*高频充放电过程中的重要检测*/
+ 559          bool Check_Dischanging_1040 (void)
+ 560          {
+ 561   1        if ( ucDischangingDianJi_T2overflows>=20 )
+ 562   1        {
+ 563   2      
+ 564   2          halt();
+ 565   2          CJDQ = JDQ_Close; //压缩机断电
+ 566   2          ucDischangingDianJi_T2overflows = 0x00;
+ 567   2          SysFault(16);
+ 568   2          while (1)
+ 569   2          {
+ 570   3            Alarm(sound3);
+ 571   3            Delay_5s();
+ 572   3          }
+ 573   2        }
+ 574   1        return 0;
+ 575   1      }
+ 576          
  577          
  578          
  579          
  580          
- 581          
- 582          /*用于停止系统充放电*/
- 583          void halt (void)
- 584          {
+ 581          /*用于停止系统充放电*/
+ 582          void halt (void)
+ 583          {
+ 584   1      
  585   1      
- 586   1      
- 587   1        fnDischangVolt_OutPut_uiA(0x0000);
- 588   1        fnDischangVolt_OutPut_uiB(0x0000);
- 589   1      
- 590   1        CCDFD = 0;/*禁止充电命令*/
- 591   1        CWGZ = GZ_Close;
- 592   1        CYR_A = YR_Close;
- 593   1        CYR_B = YR_Close;
- 594   1        PULSE = 0;
- 595   1      
- 596   1        ET0=0;/*禁止放电中断*/
- 597   1        TR0=0;
- 598   1        ET2=0;
- 599   1        TR2=0;
+ 586   1        fnDischangVolt_OutPut_uiA(0x0000);
+ 587   1        fnDischangVolt_OutPut_uiB(0x0000);
+ 588   1      
+ 589   1        CCDFD = 0;/*禁止充电命令*/
+ 590   1        CWGZ = GZ_Close;
+ 591   1        CYR_A = YR_Close;
+ 592   1        CYR_B = YR_Close;
+ 593   1        PULSE = 0;
+ 594   1      
+ 595   1        ET0=0;/*禁止放电中断*/
+ 596   1        TR0=0;
+ 597   1        ET2=0;
+ 598   1        TR2=0;
+ 599   1      
  600   1      
- 601   1      
- 602   1        return;
- 603   1      }
+ 601   1        return;
+ 602   1      }
+ 603          
  604          
- 605          
- 606          #endif
+ 605          #endif
+ 606          
  607          
  608          
  609          
  610          
  611          
  612          
-C51 COMPILER V9.60.0.0   CHECK                                                             09/30/2026 09:26:26 PAGE 11  
+C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 11  
 
  613          
- 614          
 
 
 MODULE INFORMATION:   STATIC OVERLAYABLE

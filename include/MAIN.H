@@ -3,6 +3,65 @@
 #define ulong unsigned long
 #define bool bit
 
+/*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
+// 定义这13个状态框在迪文屏上的变量地址（避开已用的，这里用0x1010开始）
+#define VP_POV      0x1010
+#define VP_POT      0x1011
+#define VP_STY      0x1012
+#define VP_STG      0x1013
+#define VP_SGX      0x1014
+#define VP_SLS      0x1015
+#define VP_SYR      0x1016
+#define VP_SJTA0    0x1017
+#define VP_SJTA1    0x1018
+#define VP_SJTB0    0x1019
+#define VP_SJTB1    0x101A
+#define VP_SLQSLA   0x101B
+#define VP_SLQSLB   0x101C
+
+// V-P 曲线参数
+extern uint VP_Energy;
+extern uint VP_PulseW;
+extern uint VP_K;
+extern uint VP_B;
+extern uint VP_Volt;
+extern uint VP_Base;
+extern bit Pulse_time_flag;
+extern volatile bit open_loop_scheduler_active;
+extern volatile uint idata open_loop_phase;
+extern volatile uchar open_loop_frequency;
+extern volatile bit vp_params_dirty;
+extern volatile uchar open_loop_10ms_tick;
+extern volatile uchar open_loop_simmer_state;
+extern volatile uchar open_loop_simmer_attempts;
+extern volatile bit open_loop_fault;
+extern volatile uchar open_loop_pulse_stage;
+void OpenLoopStopPulses(void);
+void OpenLoopStartPulses(void);
+void OpenLoopSimmerOff(void);
+void OpenLoopSimmerStart(void);
+void OpenLoopSimmerService(void);
+void OpenLoopTimer2Tick(void);
+void OpenLoopTimer0Edge(void);
+
+
+void ValidateVPParams(void);
+uint CalcVPVoltage(void);
+void NormalizeOpenLoopPulseParams(void);
+
+// EEPROM 存储地址（避开之前的地址，假设用 1000 开始）
+#define Addr_VP_Energy  1000
+#define Addr_VP_PulseW  1002
+#define Addr_VP_K       1004
+#define Addr_VP_B       1006
+#define Addr_VP_Base    1008
+
+
+
+/*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
+
+
+
 
 //系统参数定义
 

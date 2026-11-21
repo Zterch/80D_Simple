@@ -11,6 +11,7 @@ void Initialize ( void )
 	  /*初始化*/
     Reset_Sources_Init();	   // 禁看门狗
     Port_IO_Init();          // 端口 + 交叉开关
+		DS18B20_GPIO_Init();
 	  Oscillator_Init();	     // 外部 22.1184MHz 晶振
 	  Timer0Init();            // 50us 定时
 	  Timer3Init();            // 10ms 定时
@@ -23,34 +24,44 @@ void Initialize ( void )
 	  EA = 1;	
 	  Delay_1s();	
 	  Delay_1s();	
-	  	           		         
-	  saveshuzu[0] = 0;                //先写一次 否则直接读EEPROM 会有问题
+	
+	  //先写一次 否则直接读EEPROM 会有问题	           		         
+	  saveshuzu[0] = 0;                
 	  write_data(0xa0, 0, saveshuzu, 1);	
     Delay_1s();
 	
+	  // 2. ================= 关键修改：在这里调用读取函数 =================
+    Safe_Read_VP_Params();   // 上电先读取所有 V-P 曲线参数！
+    // ==================================================================
+	
+		// ==========================================
+    // 3. 判断是否进入开环工程模式
+    // ==========================================
 		/*8051 的 P5 端口不能位寻址（P5 地址 0x85 不是 8 的倍数，
 		 *只有地址是 8 的倍数的 SFR 才能位寻址，比如 P0=0x80、P1=0x90、P2=0xA0、P3=0xB0）。
 		 *先读整个字节到 RAM 变量，再用 sbit 访问它的位：*/
 	  P5status = P5;
-		
 	  if (KAIHUAN == 1)      //判断是否进入开环状态
 	  {		
-	  	  change_picture(0x07);
-	  	  test1_6function();			
+	  	  change_picture(0x00);
+	  	  test1_6function(); // 进入开环测试（死循环）	
 	  }
-	  
-    change_picture(0x02);
-	  
+		
+	 
+		
+		
+		// 4. 正常医疗模式的流程
+    change_picture(0x01);
+	  Delay_1s();   //加延时,不然自检函数中的串口发送会干扰上一条切图按钮
 	  LCDzhiliaojizijian();
 	  
 	  
-	  /*初始化工作参数*/
-	  Initialize_5Parameter();
-		
+	   /*初始化工作参数*/
+	  Initialize_5Parameter();  // 里面包含了频率、能量、V-P曲线参数等
 	  /*设置某些参数*/
-	  Initialize_Other_Parameter();
+	  Initialize_Other_Parameter();// 里面包含了频率、能量、V-P曲线参数等
 	  
-    
+    // 5. 开机硬件自检（吸合压缩机、预燃、检测光纤等）
 	  /*开机自检*/
     //吸合压缩机
 	  CJDQ = JDQ_Open;
@@ -153,6 +164,37 @@ void fnInterruptTimer ( void )
       //IP=0x02;
 }	  */
 
+
+/*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
+void Safe_Read_VP_Params(void)
+{
+    read_data(0xa0, Addr_VP_Energy, qushuzu, 1); VP_Energy = ((uint)qushuzu[0])<<8; 
+    read_data(0xa0, Addr_VP_Energy+1, qushuzu, 1); VP_Energy += qushuzu[0];
+    
+    read_data(0xa0, Addr_VP_PulseW, qushuzu, 1); VP_PulseW = ((uint)qushuzu[0])<<8; 
+    read_data(0xa0, Addr_VP_PulseW+1, qushuzu, 1); VP_PulseW += qushuzu[0];
+    
+    read_data(0xa0, Addr_VP_K, qushuzu, 1); VP_K = ((uint)qushuzu[0])<<8; 
+    read_data(0xa0, Addr_VP_K+1, qushuzu, 1); VP_K += qushuzu[0];
+    
+    read_data(0xa0, Addr_VP_B, qushuzu, 1); VP_B = ((uint)qushuzu[0])<<8; 
+    read_data(0xa0, Addr_VP_B+1, qushuzu, 1); VP_B += qushuzu[0];
+    
+    read_data(0xa0, Addr_VP_Base, qushuzu, 1); VP_Base = ((uint)qushuzu[0])<<8; 
+    read_data(0xa0, Addr_VP_Base+1, qushuzu, 1); VP_Base += qushuzu[0];
+
+		ValidateVPParams();
+		VP_Volt = CalcVPVoltage();
+
+    // 防错保护：如果 EEPROM 是全新的，读出 0xFF，赋默认值
+	/*
+    if (VP_Energy > 100) VP_Energy = 10;
+    if (VP_PulseW > 2000) VP_PulseW = 200;
+    if (VP_K > 2000) VP_K = 300;
+    if (VP_B > 800) VP_B = 400;
+    if (VP_Base > 500) VP_Base = 0;*/
+}
+/*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
 void Initialize_5Parameter ( void )
 {
 	uchar temp;
@@ -516,13 +558,13 @@ void Initialize_Other_Parameter ( void )
 
 void fnSelectTimer2_Fun2_first (void)
 {
-	biTestDianji = TestDianji;
-	biChoiceT2Fun = T2Fun2;
-	uiT2OverFlows = 0x00;
-	T2CON = 0x09;//t1做uart波特率发生器，捕捉模式，t2ex有效
-	ET2 = 1;
-	TR2 = 1;
-	return;
+		biTestDianji = TestDianji;
+		biChoiceT2Fun = T2Fun2;
+		uiT2OverFlows = 0x00;
+		T2CON = 0x09;//t1做uart波特率发生器，捕捉模式，t2ex有效
+		ET2 = 1;
+		TR2 = 1;
+		return;
 }
 			 
 

@@ -1,6 +1,7 @@
 #include "include\includes.h"
 
-
+// 定义温度数据类型
+extern uint temperature_HJ; // 借用原来环境温度的变量
 unsigned char U8FLAG;
 
 // DHT11   温湿度读取子程序    : /*   更换DS18B20    20260925  -Zterch   */

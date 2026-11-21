@@ -1,3 +1,8 @@
+// display.h
+extern volatile uchar idata rbuf[13];
+extern volatile uint RevCount;
+extern volatile uchar busy;
+extern volatile uchar key_val;
 
 extern void MF_1fnshow (void);
 extern void Display_dianji_Fre(uchar cc);
@@ -103,6 +108,10 @@ extern void baoyang_cankaoshu();
 extern void baoyang_gxshu();
 
 extern void LCD_zengliangtiaojie_xiuzheng (uchar cccc);
+
+extern void Show_DaiJi_Status(void);
+extern void Show_IntoDaiJi_Status(void);
+void Show_IntoZhunBei_Status(void);
 
 
 

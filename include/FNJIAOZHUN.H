@@ -1,5 +1,9 @@
 
+/*zzzzzzzzzzzzzzzzzzzzzzterch*/
+void Update_IFO_Text(uchar *msg, uchar len);
+void Update_Hz_Vt_Display(void);
 extern uchar DaiJi_JiaoZhun(void);
+/*zzzzzzzzzzzzzzzzzzzzzzterch*/
 extern uchar ZhunBei_JiaoZhun (void);
 extern void test1_6function(void);
 extern void MF_1_TestQuDong( void );

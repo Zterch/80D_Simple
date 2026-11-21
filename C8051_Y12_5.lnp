@@ -1,3 +1,4 @@
+"OpenLoop.obj",
 "STARTUP.obj",
 "ChargeVolt.obj",
 "check.obj",
@@ -10,7 +11,8 @@
 "stepmotor.obj",
 "UART-RF.obj",
 "display.obj",
-"AM2302.obj" 
+"AM2302.obj",
+"DS18B20.obj" 
 TO "C8051_Y12_5" 
 RAMSIZE(256) 
 XDATA( 0X0000-0X0FFF )

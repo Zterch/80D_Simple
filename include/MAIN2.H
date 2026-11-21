@@ -1,4 +1,7 @@
 
+
+
+
 /*
 
 关键字	存储区	地址范围	访问方式	大小	速度
@@ -176,6 +179,10 @@ uint idata count1ms;   /*用于定时器0  中断程序中非放电状态*/
 uint idata CurPulse=0; /*当前发出的脉冲数，每一轮都重新计数*/
 bit onecheck_flag=0;   // 反馈只采集一次标志
 bit Pulse_time_flag=0; // 放电标志（双脉冲用）
+volatile bit open_loop_scheduler_active=0;
+volatile uint idata open_loop_phase=0;
+volatile uchar open_loop_frequency=0;
+volatile bit vp_params_dirty=0;
 /******************************************************/
 
 
@@ -292,6 +299,16 @@ uchar xdata tuijian_database[6][3] = {   //专家库参数
 };
 /******************************************************/
 
+
+/*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
+// 定义变量并给安全默认值
+uint VP_Energy = 10;   // 1.0J
+uint VP_PulseW = 200;  // 200us
+uint VP_K = 300;       // 3.00
+uint VP_B = 400;       // 400V
+uint VP_Volt = 450;    // 450V
+uint VP_Base = 0;      // 0V
+/*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
 
 
 

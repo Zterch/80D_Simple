@@ -149,7 +149,7 @@
             <RestoreSysVw>1</RestoreSysVw>
           </Target>
           <RunDebugAfterBuild>0</RunDebugAfterBuild>
-          <TargetSelection>-1</TargetSelection>
+          <TargetSelection>12</TargetSelection>
           <SimDlls>
             <CpuDll></CpuDll>
             <CpuDllArguments></CpuDllArguments>
@@ -173,7 +173,7 @@
             <RunIndependent>0</RunIndependent>
             <UpdateFlashBeforeDebugging>0</UpdateFlashBeforeDebugging>
             <Capability>1</Capability>
-            <DriverSelection>4101</DriverSelection>
+            <DriverSelection>4104</DriverSelection>
           </Flash1>
           <bUseTDR>0</bUseTDR>
           <Flash2>BIN\SiC8051F.dll</Flash2>
@@ -357,7 +357,7 @@
             <CSection></CSection>
             <UserSection></UserSection>
             <CodeBaseAddress></CodeBaseAddress>
-            <XDataBaseAddress>0X0000-0X0FFF</XDataBaseAddress>
+            <XDataBaseAddress></XDataBaseAddress>
             <PDataBaseAddress></PDataBaseAddress>
             <BitBaseAddress></BitBaseAddress>
             <DataBaseAddress></DataBaseAddress>
@@ -376,6 +376,11 @@
         <Group>
           <GroupName>Source Group 1</GroupName>
           <Files>
+            <File>
+              <FileName>OpenLoop.C</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\source\OpenLoop.C</FilePath>
+            </File>
             <File>
               <FileName>STARTUP.A51</FileName>
               <FileType>2</FileType>
@@ -440,6 +445,11 @@
               <FileName>AM2302.C</FileName>
               <FileType>1</FileType>
               <FilePath>.\source\AM2302.C</FilePath>
+            </File>
+            <File>
+              <FileName>DS18B20.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\source\DS18B20.c</FilePath>
             </File>
           </Files>
         </Group>
