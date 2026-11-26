@@ -18,3 +18,9 @@
 #include <absacc.h>
 #include <math.h>
 #include <INTRINS.H>
+
+#include "include\NormalFlow.h"
+
+#include "include\Product.h"
+
+#include "include\DS18B20.H"

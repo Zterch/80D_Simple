@@ -5,91 +5,41 @@
 
 /*初始化子程序*/
 #if 1
-void Initialize ( void )
+void Initialize(void)
 {
-
-	  /*初始化*/
-    Reset_Sources_Init();	   // 禁看门狗
-    Port_IO_Init();          // 端口 + 交叉开关
-		DS18B20_GPIO_Init();
-	  Oscillator_Init();	     // 外部 22.1184MHz 晶振
-	  Timer0Init();            // 50us 定时
-	  Timer3Init();            // 10ms 定时
-	  ADC0_Init();
-	  DAC0_Init();
-	  init_smbus();	           // SMBus 给 AT24C512
-	  UART0_Init();            // 调试/上位机
-	  UART1_Init();            // RFID 模块
-	  Pwm_LD_init();           // 指示光 PWM
-	  EA = 1;	
-	  Delay_1s();	
-	  Delay_1s();	
-	
-	  //先写一次 否则直接读EEPROM 会有问题	           		         
-	  saveshuzu[0] = 0;                
-	  write_data(0xa0, 0, saveshuzu, 1);	
+    Reset_Sources_Init();
+    Port_IO_Init();
+    Oscillator_Init();
+    Timer0Init();
+    Timer3Init();
+    DAC0_Init();
+    fnDischangVolt_OutPut_uiA(0);
+    fnDischangVolt_OutPut_uiB(0);
+    init_smbus();
+    UART0_Init();
+    UART1_Init();
+    Pwm_LD_init();
+    DS18B20_GPIO_Init();
+    CCDFD = 1;
+    PULSE = 0;
+    CA = 1;
+    CB = 0;
+    EA = 1;
     Delay_1s();
-	
-	  // 2. ================= 关键修改：在这里调用读取函数 =================
-    Safe_Read_VP_Params();   // 上电先读取所有 V-P 曲线参数！
-    // ==================================================================
-	
-		// ==========================================
-    // 3. 判断是否进入开环工程模式
-    // ==========================================
-		/*8051 的 P5 端口不能位寻址（P5 地址 0x85 不是 8 的倍数，
-		 *只有地址是 8 的倍数的 SFR 才能位寻址，比如 P0=0x80、P1=0x90、P2=0xA0、P3=0xB0）。
-		 *先读整个字节到 RAM 变量，再用 sbit 访问它的位：*/
-	  P5status = P5;
-	  if (KAIHUAN == 1)      //判断是否进入开环状态
-	  {		
-	  	  change_picture(0x00);
-	  	  test1_6function(); // 进入开环测试（死循环）	
-	  }
-		
-	 
-		
-		
-		// 4. 正常医疗模式的流程
-    change_picture(0x01);
-	  Delay_1s();   //加延时,不然自检函数中的串口发送会干扰上一条切图按钮
-	  LCDzhiliaojizijian();
-	  
-	  
-	   /*初始化工作参数*/
-	  Initialize_5Parameter();  // 里面包含了频率、能量、V-P曲线参数等
-	  /*设置某些参数*/
-	  Initialize_Other_Parameter();// 里面包含了频率、能量、V-P曲线参数等
-	  
-    // 5. 开机硬件自检（吸合压缩机、预燃、检测光纤等）
-	  /*开机自检*/
-    //吸合压缩机
-	  CJDQ = JDQ_Open;
-	  Delay_1s();
-	  CA = 0;
-    CB = 1;	  /*取单路沿,上升沿*/	
-	  	
-	  //预燃监测
-	  fnYuRan_Off();
-	  fnYuRan_On();
-		
-	  //光闸检测		
-	  fnguangzha_on();
-	  fnguangzha_off();
-	  Delay_1s();
-		
-    //启动步进电机
-	  fnSlowStartupDrive();   //启动到2.5HZ
-	  fnDianJiCheckAdjust(5);
-	  
-	  
-	  CheckPowerOn();
-	  fnGenJuShangCiPinLvTiaoZheng(SetFrequency);
- 	  fnDianJiCheckAdjust(SetFrequency);
-	  pwm_ld_data = 20000;	//指示灯亮度为40%
-	  Pwm_LD(pwm_ld_data);
-    //Alarm(sound2);
-  	return;
+		Delay_1s();
+		saveshuzu[0] = 0;                           //先写一次 否则直接读EEPROM 会有问题
+	  write_data(0xa0,0,saveshuzu,1);	
+		Delay_1s();
+    Safe_Read_VP_Params();
+    ProductInit();
+    P5status = P5;
+    if (KAIHUAN == 0)
+    {
+        ADC0_Init(); /* Legacy engineering diagnostics only, not energy control. */
+        ProductPasswordPage();
+        test1_6function();
+    }
+    NormalFlowInit();
 }
 
 

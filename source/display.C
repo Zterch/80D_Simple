@@ -107,77 +107,23 @@ static UART0_ISR( void ) interrupt 4
 */
 
 /*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
-static UART0_ISR( void ) interrupt 4
-{  
-    if( SCON0 & ( 1<<1 ) ) // 发送中断
+static UART0_ISR(void) interrupt 4
+{
+    if (SCON0 & 0x02)
     {
-        SCON0 &= ~( 1<<1 );
-        if( SendCount != 0 ) {
+        SCON0 &= ~0x02;
+        if (SendCount != 0)
+        {
             SBUF0 = *Ptr_Send++;
             SendCount--;
             busy = 1;
-        } else {
-            busy = 0;
         }
+        else busy = 0;
     }
-    if( SCON0 & ( 1<<0 ) ) // 接收中断
-    { 
-        uchar dat = SBUF0;
-        SCON0 &= ~( 1<<0 );
-
-        // --- 霸道版安全接收状态机 ---
-        if (dat == 0x5A) {
-            rbuf[0] = 0x5A;
-            RevCount = 1; // 只要遇到 5A，强行重置，不废话！
-        } 
-        else if (RevCount == 1) {
-            if (dat == 0xA5) {
-                rbuf[1] = 0xA5;
-                RevCount = 2;
-            } else {
-                RevCount = 0; // 不是 A5 直接丢弃
-            }
-        } 
-        else if (RevCount >= 2) {
-            rbuf[RevCount++] = dat;
-            
-            // 收到9个字节
-            if (RevCount == 9) {
-                // 1. 如果地址是 0x0050，说明是按键
-                if (rbuf[2]==0x06 && rbuf[3]==0x83 && rbuf[4]==0x00 && rbuf[5]==0x50) {
-                   
-											key_val = rbuf[8]; 
-											rinterrupt = rinterrupt_Yes;
-									
-                }
-								
-                // 2. 如果地址是 0x1040~0x1045，说明是参数自动上传
-                if (rbuf[4] == 0x10) {
-                    uint val = ((uint)rbuf[7] << 8) | rbuf[8]; 
-                    switch(rbuf[5]) {
-                        case 0x40: VP_Energy = val; break;
-                        case 0x41: VP_PulseW = val; break;
-                        case 0x42: VP_K      = val; break;
-                        case 0x43: VP_B      = val; break;
-                        case 0x44: VP_Volt   = val; break;
-                        case 0x45: VP_Base   = val; break;
-                    }
-										if (rbuf[5] >= 0x40 && rbuf[5] <= 0x45)
-											vp_params_dirty = 1;
-                }
-                RevCount = 0; 
-            }
-            // 收到13个字节（读时间）
-            else if (RevCount == 13) {
-                if (rbuf[2]==0x0A && rbuf[3]==0x81 && rbuf[4]==0x20 && rbuf[5]==0x07) {
-                    real_time_flag = 1;
-                }
-                RevCount = 0; 
-            }
-            else if (RevCount > 13) {
-                RevCount = 0; 
-            }
-        }
+    if (SCON0 & 0x01)
+    {
+        SCON0 &= ~0x01;
+        ScreenRxByte(SBUF0);
     }
 }
 
@@ -275,7 +221,7 @@ void Display_Frequency_left ( uchar FrequencyByte )
 	UART0_Senddata(0xa5);
     UART0_Senddata(0x05);
 	UART0_Senddata(0x82);
-	UART0_Senddata(0x00);
+	UART0_Senddata(0x30);
 	UART0_Senddata(0x20);			
 	UART0_Senddata(FrequencyByte/10+0x30);			
 	UART0_Senddata(FrequencyByte%10+0x30);									
@@ -288,7 +234,7 @@ void Display_Frequency_left ( uchar FrequencyByte )
 	UART0_Senddata(0xa5);
     UART0_Senddata(0x06);
 	UART0_Senddata(0x82);
-	UART0_Senddata(0x00);
+	UART0_Senddata(0x30);
 	UART0_Senddata(0x30);		
 	UART0_Senddata(EnergyByte/10+0x30);
 	UART0_Send(".",1);
@@ -337,7 +283,7 @@ void Display_power_left ( uint EnergyByte )
 	UART0_Senddata(0xa5);
     UART0_Senddata(0x07);
 	UART0_Senddata(0x82);
-	UART0_Senddata(0x00);
+	UART0_Senddata(0x30);
 	UART0_Senddata(0x10);	
   if(EnergyByte==1000){		
 	  UART0_Senddata(EnergyByte/1000+0x30);		
@@ -532,30 +478,27 @@ void MF_1fnshow(void){
 	UART0_Senddata(0xa5);
   UART0_Senddata(17);
 	UART0_Senddata(0x82);
-	UART0_Senddata(0x08);
-	UART0_Senddata(0xD0);
+	UART0_Senddata(0x10);
+	UART0_Senddata(0x00);
 	
-	if(rbuf[8]==0x51){
+	/*if(rbuf[8]==0x51){
 	  if(gzall_flag)
 	    UART0_Send("    光闸  打开",14);
 	  else 
 	    UART0_Send("    光闸  关闭",14);
-	}
-	else if(rbuf[8]==0x52){
-	  if(yr_flag)
-	    UART0_Send("  预燃        ",14);
-	  else 
-	    UART0_Send("不预燃        ",14);
-	}
-	else if(rbuf[8]==0x53){
-	    UART0_Send("指示光亮度调节",14);
-
-	} 
-	else if(rbuf[8]==0x54){
+	}else if(rbuf[8]==0x52){
 	  if(fls_flag)
 	    UART0_Send("指示光    闪烁",14);
 	  else 
 	    UART0_Send("指示光    恒亮",14);
+	}*/ 
+	if(rbuf[8]==0x53){
+	  if(yr_flag)
+	    UART0_Send("  预燃        ",14);
+	  else 
+	    UART0_Send("不预燃        ",14);
+	}else if(rbuf[8]==0x54){
+	    UART0_Send("指示光亮度调节",14);
 	}else if(rbuf[8]==0x55){
 	  if(jdq_flag)
 	    UART0_Send("继电器    闭合",14);
@@ -784,13 +727,13 @@ void fnShowMaskByte (void)
 {
     // 对应你新界面的 7 个方框
     // 注意：地址 0x1020~0x1026 是我上一轮建议的，如果你在DGUS里用了别的，请改成你的
-    Send_Status_Byte(0x1020, MB_SGZ_ABW); 
+    Send_Status_Byte(0x1020, MB_SYM); 
     Send_Status_Byte(0x1021, MB_SGX);
     Send_Status_Byte(0x1022, MB_SLS);
     Send_Status_Byte(0x1023, MB_SLQSL_AB);
     Send_Status_Byte(0x1024, MB_SDY_AB);
     Send_Status_Byte(0x1025, MB_ST_YC);   // 或 MB_SYM，看你的物理定义
-    Send_Status_Byte(0x1026, MB_SYR_AB);
+    Send_Status_Byte(0x1026, MB_SYR_AB); /* Display the editable saved mask bit. */
 }
 
 void Display_feedback_volt(void )

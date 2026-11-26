@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 1   
+C51 COMPILER V9.60.0.0   CHECK                                                             11/26/2026 21:20:10 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE CHECK
@@ -62,7 +62,7 @@ line level    source
   52   4              {
   53   5                  Alarm(sound3);
   54   5                  Delay_5s();
-C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 2   
+C51 COMPILER V9.60.0.0   CHECK                                                             11/26/2026 21:20:10 PAGE 2   
 
   55   5              }   
   56   4            }
@@ -126,7 +126,7 @@ line level    source
  114   1        {
  115   2          if (!(SDY_A==SDY_ok && SDY_B==SDY_ok))
  116   2          {
-C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 3   
+C51 COMPILER V9.60.0.0   CHECK                                                             11/26/2026 21:20:10 PAGE 3   
 
  117   3            Delay_100us();
  118   3            P6status=P6;
@@ -190,7 +190,7 @@ line level    source
  176   4              P4status=P4;
  177   4              if (SGX==SGX_renegade)
  178   4              {
-C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 4   
+C51 COMPILER V9.60.0.0   CHECK                                                             11/26/2026 21:20:10 PAGE 4   
 
  179   5      
  180   5                LCD_InsertFiber();
@@ -254,7 +254,7 @@ line level    source
  238          bool CheckZC_dai_zhun_Discharge ( void )/*以后补充代码*/
  239          {
  240   1        /*读取状态信号*/
-C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 5   
+C51 COMPILER V9.60.0.0   CHECK                                                             11/26/2026 21:20:10 PAGE 5   
 
  241   1        P4status = P4;
  242   1        P6status = P6;
@@ -318,7 +318,7 @@ line level    source
  300   3            if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
  301   3            {
  302   4              Delay_100us();
-C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 6   
+C51 COMPILER V9.60.0.0   CHECK                                                             11/26/2026 21:20:10 PAGE 6   
 
  303   4              P5status = P5;
  304   4              if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
@@ -382,7 +382,7 @@ line level    source
  362   6                    while( SLS==SLS_open )
  363   6                  {/*SLS=0，即门开启*/
  364   7                    Alarm (sound3);
-C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 7   
+C51 COMPILER V9.60.0.0   CHECK                                                             11/26/2026 21:20:10 PAGE 7   
 
  365   7                    Delay_1s();
  366   7                    P4status=P4;
@@ -446,7 +446,7 @@ line level    source
  424   1        {
  425   2      //    check_GX();
  426   2        }
-C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 8   
+C51 COMPILER V9.60.0.0   CHECK                                                             11/26/2026 21:20:10 PAGE 8   
 
  427   1        
  428   1        
@@ -510,7 +510,7 @@ line level    source
  486   3            Delay_100us();
  487   3            P6status=P6;
  488   3            if(SYR_A==SYR_cancel || SYR_B==SYR_cancel)
-C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 9   
+C51 COMPILER V9.60.0.0   CHECK                                                             11/26/2026 21:20:10 PAGE 9   
 
  489   3            {
  490   4              Delay_100us();
@@ -574,7 +574,7 @@ line level    source
  548   4                  Delay_5s();
  549   4                }
  550   3      
-C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 10  
+C51 COMPILER V9.60.0.0   CHECK                                                             11/26/2026 21:20:10 PAGE 10  
 
  551   3            }
  552   2          }
@@ -638,7 +638,7 @@ line level    source
  610          
  611          
  612          
-C51 COMPILER V9.60.0.0   CHECK                                                             11/21/2026 20:20:07 PAGE 11  
+C51 COMPILER V9.60.0.0   CHECK                                                             11/26/2026 21:20:10 PAGE 11  
 
  613          
 

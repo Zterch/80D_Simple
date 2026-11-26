@@ -57,7 +57,7 @@ sbit SWGZ0 = P6status^4;  // 充满电：1=满，0=未满
 
 
 /***************ucMaskByte —— 故障屏蔽字***************/
-uchar bdata ucMaskByte = 0xFF;       // 默认全屏蔽（1=屏蔽，0=检测）
+uchar bdata ucMaskByte = 0xFF; /* 1=check enabled, 0=skip optional check. */
 sbit MB_SLQSL_AB = ucMaskByte^0;     /*水流AB*/  
 sbit MB_SYM      = ucMaskByte^1;     /*水位*/
 sbit MB_ST_YC    = ucMaskByte^2;     /*水温预警,超高*/

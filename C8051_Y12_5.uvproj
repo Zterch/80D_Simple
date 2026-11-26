@@ -377,6 +377,31 @@
           <GroupName>Source Group 1</GroupName>
           <Files>
             <File>
+              <FileName>Product.C</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\source\Product.C</FilePath>
+            </File>
+            <File>
+              <FileName>ProductUi.C</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\source\ProductUi.C</FilePath>
+            </File>
+            <File>
+              <FileName>EngineeringTest.C</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\source\EngineeringTest.C</FilePath>
+            </File>
+            <File>
+              <FileName>NormalFlow.C</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\source\NormalFlow.C</FilePath>
+            </File>
+            <File>
+              <FileName>ScreenRx.C</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\source\ScreenRx.C</FilePath>
+            </File>
+            <File>
               <FileName>OpenLoop.C</FileName>
               <FileType>1</FileType>
               <FilePath>.\source\OpenLoop.C</FilePath>

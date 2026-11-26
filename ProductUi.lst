@@ -1,0 +1,137 @@
+C51 COMPILER V9.60.0.0   PRODUCTUI                                                         11/26/2026 21:20:09 PAGE 1   
+
+
+C51 COMPILER V9.60.0.0, COMPILATION OF MODULE PRODUCTUI
+OBJECT MODULE PLACED IN ProductUi.obj
+COMPILER INVOKED BY: D:\EmbededSystem\keil5\C51\BIN\C51.EXE source\ProductUi.C LARGE OPTIMIZE(7,SPEED) BROWSE DEBUG OBJE
+                    -CTEXTEND PRINT(.\ProductUi.lst) TABS(2) OBJECT(ProductUi.obj)
+
+line level    source
+
+   1          #include "include\includes.h"
+   2          
+   3          uchar product_aim_level = 2;
+   4          static uchar telemetry_stamp;
+   5          
+   6          void UiWord(uint vp, uint value)
+   7          {
+   8   1          UART0_Senddata(0x5A); UART0_Senddata(0xA5); UART0_Senddata(5);
+   9   1          UART0_Senddata(0x82); UART0_Senddata((uchar)(vp >> 8)); UART0_Senddata((uchar)vp);
+  10   1          UART0_Senddata((uchar)(value >> 8)); UART0_Senddata((uchar)value);
+  11   1      }
+  12          
+  13          void UiLong(uint vp, ulong value)
+  14          {
+  15   1          uchar i;
+  16   1          UART0_Senddata(0x5A); UART0_Senddata(0xA5); UART0_Senddata(7);
+  17   1          UART0_Senddata(0x82); UART0_Senddata((uchar)(vp >> 8)); UART0_Senddata((uchar)vp);
+  18   1          for (i = 0; i < 4; i++) UART0_Senddata((uchar)(value >> (24 - i * 8)));
+  19   1      }
+  20          
+  21          void UiText(uint vp, char code *text, uchar bytes)
+  22          {
+  23   1          uchar i;
+  24   1          UART0_Senddata(0x5A); UART0_Senddata(0xA5); UART0_Senddata(bytes + 3);
+  25   1          UART0_Senddata(0x82); UART0_Senddata((uchar)(vp >> 8)); UART0_Senddata((uchar)vp);
+  26   1          for (i = 0; i < bytes; i++)
+  27   1          {
+  28   2              if (*text) UART0_Senddata(*text++);
+  29   2              else UART0_Senddata(' ');
+  30   2          }
+  31   1      }
+  32          
+  33          void ProductSelectionColors(void)
+  34          {
+  35   1          uchar i;
+  36   1          for (i = 0; i < 3; i++)
+  37   1              UiWord(UI_LABEL_SP + (uint)i * 0x20 + 3, product_mode == i ? UI_SELECTED : UI_WHITE);
+  38   1          UiWord(UI_LABEL_SP + 0x63, normal_flow_state == 0 ? UI_SELECTED : UI_WHITE);
+  39   1          UiWord(UI_LABEL_SP + 0x83, normal_flow_state != 0 ? UI_SELECTED : UI_WHITE);
+  40   1          UiWord(0x30A0, product_mode);
+  41   1          UiWord(0x30A3, normal_flow_state);
+  42   1      }
+  43          
+  44          static void TemperatureDisplay(void)
+  45          {
+  46   1          uchar i;
+  47   1          uchar text[5];
+  48   1          uint magnitude;
+  49   1          bit valid = ds18_valid && ds18_age_ticks < 250;
+  50   1          for (i = 0; i < 5; i++) text[i] = ' ';
+  51   1          if (valid)
+  52   1          {
+  53   2              magnitude = ds18_temperature10 < 0 ? -ds18_temperature10 : ds18_temperature10;
+  54   2              text[4] = magnitude % 10 + '0';
+C51 COMPILER V9.60.0.0   PRODUCTUI                                                         11/26/2026 21:20:09 PAGE 2   
+
+  55   2              text[3] = '.';
+  56   2              text[2] = magnitude / 10 % 10 + '0';
+  57   2              if (magnitude >= 100) text[1] = magnitude / 100 % 10 + '0';
+  58   2              if (magnitude >= 1000) text[0] = magnitude / 1000 + '0';
+  59   2              if (ds18_temperature10 < 0) text[magnitude >= 100 ? 0 : 1] = '-';
+  60   2          }
+  61   1          else { text[1] = '-'; text[2] = '-'; }
+  62   1          /* Variable RAM is word addressed. Write three complete words: the five
+  63   1           * visible ASCII bytes plus one padding byte outside the text length.
+  64   1           */
+  65   1          UART0_Senddata(0x5A); UART0_Senddata(0xA5); UART0_Senddata(9);
+  66   1          UART0_Senddata(0x82); UART0_Senddata(0x31); UART0_Senddata(0x70);
+  67   1          for (i = 0; i < 5; i++) UART0_Senddata(text[i]);
+  68   1          UART0_Senddata(' ');
+  69   1          UiWord(0x30B7, valid);
+  70   1          UiWord(0x30B4, valid ? (uint)ds18_temperature10 : 0);
+  71   1      }
+  72          
+  73          void ProductMainLabels(void)
+  74          {
+  75   1          /* GBK bytes, independent of source-file encoding. */
+  76   1          UiText(0x3120, "\xCB\xE9\xBF\xE9\xBB\xAF", 6);
+  77   1          UiText(0x3130, "\xB7\xDB\xC4\xA9\xBB\xAF", 6);
+  78   1          UiText(0x3160, "\xB1\xAC\xC3\xD7\xBB\xA8", 6);
+  79   1          UiText(0x3140, "\xB4\xFD\xBB\xFA", 4);
+  80   1          UiText(0x3150, "\xD7\xBC\xB1\xB8", 4);
+  81   1          TemperatureDisplay();
+  82   1          ProductSelectionColors();
+  83   1      }
+  84          
+  85          void ProductAim(uchar level)
+  86          {
+  87   1          if (level > 4) level = 4;
+  88   1          product_aim_level = level;
+  89   1          onf_flag = level == 0;
+  90   1          pwm_ld_data = (uint)((ulong)level * 55000UL / 4UL);
+  91   1          Pwm_LD(pwm_ld_data);
+  92   1          ProductTelemetry(1);
+  93   1      }
+  94          
+  95          void ProductTelemetry(bit force)
+  96          {
+  97   1          uchar i;
+  98   1          if (!force && (uchar)(open_loop_10ms_tick - telemetry_stamp) < 20) return;
+  99   1          telemetry_stamp = open_loop_10ms_tick;
+ 100   1          UiWord(0x30A3, normal_flow_state);
+ 101   1          UiWord(0x30B0, (P4 & 0x10) ? 0 : 1); /* raw fiber present, not mask state */
+ 102   1          UiWord(0x30B1, (P6 & 0x02) && CYR_A == YR_Open ? 1 : 0); /* A simmer success */
+ 103   1          UiWord(0x30B2, (P5 & 0x10) ? 1 : 0);
+ 104   1          UiWord(0x30B3, (P4 & 0x03) == 0x02 ? 1 : 0);
+ 105   1          UiWord(0x30B5, (P6 & 0x10) ? 1 : 0);
+ 106   1          UiWord(0x30B6, ProductMaintenanceDue());
+ 107   1          TemperatureDisplay();
+ 108   1          for (i = 0; i < 4; i++) UiWord(0x30C0 + i, i < product_aim_level ? 1 : 0);
+ 109   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =   1192    ----
+   CONSTANT SIZE    =     31    ----
+   XDATA SIZE       =      2      25
+   PDATA SIZE       =   ----    ----
+C51 COMPILER V9.60.0.0   PRODUCTUI                                                         11/26/2026 21:20:09 PAGE 3   
+
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----       2
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

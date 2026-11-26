@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   STEPMOTOR                                                         11/21/2026 20:20:09 PAGE 1   
+C51 COMPILER V9.60.0.0   STEPMOTOR                                                         11/26/2026 21:20:11 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE STEPMOTOR
@@ -62,7 +62,7 @@ line level    source
   52   1      //  else{ //单腔模式  
   53   1      //    if(double_pluse_flag){ //双脉冲模式，
   54   1      //      
-C51 COMPILER V9.60.0.0   STEPMOTOR                                                         11/21/2026 20:20:09 PAGE 2   
+C51 COMPILER V9.60.0.0   STEPMOTOR                                                         11/26/2026 21:20:11 PAGE 2   
 
   55   1      //         ucFset=ucFset*2; 
   56   1      //    }
@@ -126,7 +126,7 @@ line level    source
  114          
  115          
  116          /*缓慢增加、减小电机驱动频率*/
-C51 COMPILER V9.60.0.0   STEPMOTOR                                                         11/21/2026 20:20:09 PAGE 3   
+C51 COMPILER V9.60.0.0   STEPMOTOR                                                         11/26/2026 21:20:11 PAGE 3   
 
  117          void fnSlowlyAddDriveVolt ( )
  118          {
@@ -190,7 +190,7 @@ line level    source
  176          
  177          uint fnMeasureCycle( uchar ucChoiceedge )
  178          {
-C51 COMPILER V9.60.0.0   STEPMOTOR                                                         11/21/2026 20:20:09 PAGE 4   
+C51 COMPILER V9.60.0.0   STEPMOTOR                                                         11/26/2026 21:20:11 PAGE 4   
 
  179   1      //  uchar ucMeasurecount;/*周期测量次数*/
  180   1        ulong ulCyclecount;/*存储电机周期计数值*/
@@ -254,7 +254,7 @@ line level    source
  238   4              while (1)
  239   4              {
  240   5                Alarm(sound3);
-C51 COMPILER V9.60.0.0   STEPMOTOR                                                         11/21/2026 20:20:09 PAGE 5   
+C51 COMPILER V9.60.0.0   STEPMOTOR                                                         11/26/2026 21:20:11 PAGE 5   
 
  241   5                Delay_5s();
  242   5              }
@@ -318,7 +318,7 @@ line level    source
  300   2          //可能需要修改，0.01 改为0.03
  301   2          if (ulCycleCount>=10000/(ulong)Fset+(ulong)((float)(10000/(ulong)Fset)*FrequencyError))  //
  302   2          {
-C51 COMPILER V9.60.0.0   STEPMOTOR                                                         11/21/2026 20:20:09 PAGE 6   
+C51 COMPILER V9.60.0.0   STEPMOTOR                                                         11/26/2026 21:20:11 PAGE 6   
 
  303   3            PCA0CPH0--;
  304   3            Delay (2000); //20ms

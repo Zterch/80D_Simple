@@ -1,0 +1,523 @@
+C51 COMPILER V9.60.0.0   NORMALFLOW                                                        11/26/2026 21:20:10 PAGE 1   
+
+
+C51 COMPILER V9.60.0.0, COMPILATION OF MODULE NORMALFLOW
+OBJECT MODULE PLACED IN NormalFlow.obj
+COMPILER INVOKED BY: D:\EmbededSystem\keil5\C51\BIN\C51.EXE source\NormalFlow.C LARGE OPTIMIZE(7,SPEED) BROWSE DEBUG OBJ
+                    -ECTEXTEND PRINT(.\NormalFlow.lst) TABS(2) OBJECT(NormalFlow.obj)
+
+line level    source
+
+   1          #include "include\includes.h"
+   2          
+   3          volatile bit normal_flow_active = 0;
+   4          volatile uchar normal_flow_fault = 0;
+   5          volatile uchar normal_flow_state = 0;
+   6          volatile bit normal_stop_requested = 0;
+   7          static uchar last_message = 255;
+   8          static uchar history_next;
+   9          static uchar history_count;
+  10          static uchar clock_bcd[6];
+  11          static uint idata history_address;
+  12          static uchar xdata history_record[NF_HISTORY_SIZE];
+  13          static uchar session_energy;
+  14          static bit session_open;
+  15          static ulong session_ticks;
+  16          static ulong session_first_total;
+  17          static uchar time_stamp;
+  18          
+  19          static uint UserVoltage(void)
+  20          {
+  21   1          return ProductUserVoltage(SetEnergy_left);
+  22   1      }
+  23          
+  24          static uchar ReadByte(uint address)
+  25          {
+  26   1          read_data(0xA0, address, qushuzu, 1);
+  27   1          return qushuzu[0];
+  28   1      }
+  29          
+  30          static void WriteByte(uint address, uchar value)
+  31          {
+  32   1          saveshuzu[0] = value;
+  33   1          write_data(0xA0, address, saveshuzu, 1);
+  34   1      }
+  35          
+  36          static ulong ReadLong(uint address)
+  37          {
+  38   1          uchar i;
+  39   1          ulong value = 0;
+  40   1          for (i = 0; i < 4; i++) value = (value << 8) | ReadByte(address + i);
+  41   1          if (value == 0xFFFFFFFFUL) value = 0;
+  42   1          return value;
+  43   1      }
+  44          
+  45          static void WriteLong(uint address, ulong value)
+  46          {
+  47   1          uchar i;
+  48   1          for (i = 0; i < 4; i++)
+  49   1              WriteByte(address + i, (uchar)(value >> (24 - i * 8)));
+  50   1      }
+  51          
+  52          static uchar EnergyMaximum(void)
+  53          {
+  54   1          uint limit;
+C51 COMPILER V9.60.0.0   NORMALFLOW                                                        11/26/2026 21:20:10 PAGE 2   
+
+  55   1          if (SetFrequency < 3) SetFrequency = 3;
+  56   1          if (SetFrequency > 60) SetFrequency = 60;
+  57   1          limit = maxShowPower / SetFrequency; /* Existing 90 W nominal setting cap. */
+  58   1          if (limit > maxEner) limit = maxEner;
+  59   1          if (limit < minEner) limit = minEner;
+  60   1          return (uchar)limit;
+  61   1      }
+  62          
+  63          static void NormalizeUser(void)
+  64          {
+  65   1          if (SetEnergy_left < minEner) SetEnergy_left = minEner;
+  66   1          if (SetEnergy_left > EnergyMaximum()) SetEnergy_left = EnergyMaximum();
+  67   1          SetEnergy_right = 0;
+  68   1          SetFrequency_right = 0;
+  69   1          CYR_B = YR_Close;
+  70   1          Select_Laser = ALight;
+  71   1          CA = 1;
+  72   1          CB = 0;
+  73   1      }
+  74          
+  75          /* No delays, cached inputs, local variables, UI, EEPROM or motor/ADC calls.
+  76           * This same predicate is called from the foreground and pulse interrupts.
+  77           * A-only wiring: unused B inputs do not participate.
+  78           */
+  79          uchar NormalFlowInterlock(void)
+  80          {
+  81   1          if (MB_ST_YC && ((P4 & 0x03) != 0x02)) return NF_WATER_TEMP;
+  82   1          if (MB_SLQSL_AB && !(P5 & 0x10)) return NF_WATER_FLOW;
+  83   1          if (MB_SDY_AB && (P6 & 0x08)) return NF_POWER;
+  84   1          if (MB_SLS && !(P4 & 0x20)) return NF_DOOR;
+  85   1          if (MB_SGX && (P4 & 0x10)) return NF_FIBER;
+  86   1          if (MB_SYM && !(P5 & 0x08)) return NF_WATER_LEVEL;
+  87   1          if (P4 & 0x80) return NF_RIGHT_PEDAL;
+  88   1          return NF_OK;
+  89   1      }
+  90          
+  91          void NormalFlowStop(void)
+  92          {
+  93   1          OpenLoopStopPulses();
+  94   1          OpenLoopSimmerOff();
+  95   1          fnDischangVolt_OutPut_uiA(0);
+  96   1          fnDischangVolt_OutPut_uiB(0);
+  97   1          CWGZ = GZ_Close;
+  98   1          biDischanging = Dischanging_No;
+  99   1          normal_flow_state = 0;
+ 100   1      }
+ 101          
+ 102          /* Main status uses the user VP area; number fields retain ASCII encoding. */
+ 103          static void StatusText(uchar message)
+ 104          {
+ 105   1          uchar i;
+ 106   1          char code *text;
+ 107   1          if (last_message == message) return;
+ 108   1          last_message = message;
+ 109   1          switch (message)
+ 110   1          {
+ 111   2              case NF_WATER_TEMP: text = "WATER TEMP"; break;
+ 112   2              case NF_WATER_FLOW: text = "WATER FLOW"; break;
+ 113   2              case NF_POWER: text = "POWER FAULT"; break;
+ 114   2              case NF_DOOR: text = "CLOSE DOOR"; break;
+ 115   2              case NF_FIBER: text = "INSERT FIBER"; break;
+ 116   2              case NF_WATER_LEVEL: text = "WATER LEVEL"; break;
+C51 COMPILER V9.60.0.0   NORMALFLOW                                                        11/26/2026 21:20:10 PAGE 3   
+
+ 117   2              case NF_SIMMER: text = "SIMMER FAULT"; break;
+ 118   2              case NF_RIGHT_PEDAL: text = "RIGHT DISABLED"; break;
+ 119   2              case 20: text = "STANDBY"; break;
+ 120   2              case 21: text = "RELEASE PEDAL"; break;
+ 121   2              case 22: text = "WAIT SIMMER"; break;
+ 122   2              case 23: text = "WAIT CHARGE"; break;
+ 123   2              case 24: text = "READY"; break;
+ 124   2              case 25: text = "WORKING"; break;
+ 125   2              case 26: text = "B DISABLED"; break;
+ 126   2              case 27: text = "USE MODE PW"; break;
+ 127   2              case 29: text = "SERVICE DUE"; break;
+ 128   2              case 30: text = "CAL REQUIRED"; break;
+ 129   2              default: text = "ZERO VOLTAGE"; break;
+ 130   2          }
+ 131   1          UART0_Senddata(0x5A); UART0_Senddata(0xA5); UART0_Senddata(17);
+ 132   1          UART0_Senddata(0x82); UART0_Senddata(0x30); UART0_Senddata(0x80);
+ 133   1          for (i = 0; i < 14; i++)
+ 134   1          {
+ 135   2              if (*text) UART0_Senddata(*text++);
+ 136   2              else UART0_Senddata(' ');
+ 137   2          }
+ 138   1      }
+ 139          
+ 140          static void WordDisplay(uint vp, uint value)
+ 141          {
+ 142   1          UART0_Senddata(0x5A); UART0_Senddata(0xA5); UART0_Senddata(5);
+ 143   1          UART0_Senddata(0x82); UART0_Senddata((uchar)(vp >> 8));
+ 144   1          UART0_Senddata((uchar)vp); UART0_Senddata((uchar)(value >> 8));
+ 145   1          UART0_Senddata((uchar)value);
+ 146   1      }
+ 147          
+ 148          void NormalFlowRefresh(void)
+ 149          {
+ 150   1          NormalizeUser();
+ 151   1          Display_Frequency_left(SetFrequency);
+ 152   1          Display_Energy_left(SetEnergy_left);
+ 153   1          Display_power_left((uint)SetFrequency * SetEnergy_left);
+ 154   1          WordDisplay(0x30A1, UserVoltage());
+ 155   1          WordDisplay(0x30A2, product_mode == MODE_POPCORN ? mode_widths[3] : mode_widths[product_mode]);
+ 156   1          ProductMainLabels();
+ 157   1          ProductTelemetry(1);
+ 158   1      }
+ 159          
+ 160          static void SaveUser(void)
+ 161          {
+ 162   1          NormalizeUser();
+ 163   1          if (double_pluse_flag)
+ 164   1          {
+ 165   2              SetFrequency_double = SetFrequency;
+ 166   2              SetEnergy_left_double = SetEnergy_left;
+ 167   2              WriteByte(AddressFreq_left_double, SetFrequency);
+ 168   2              WriteByte(AddressEner_left_double, SetEnergy_left);
+ 169   2          }
+ 170   1          else
+ 171   1          {
+ 172   2              SetFrequency_only = SetFrequency;
+ 173   2              SetEnergy_left_only = SetEnergy_left;
+ 174   2              WriteByte(AddressFreq_left, SetFrequency);
+ 175   2              WriteByte(AddressEner_left, SetEnergy_left);
+ 176   2          }
+ 177   1      }
+ 178          
+C51 COMPILER V9.60.0.0   NORMALFLOW                                                        11/26/2026 21:20:10 PAGE 4   
+
+ 179          static void AimKey(uchar value)
+ 180          {
+ 181   1          if (value == 6) { if (product_aim_level) ProductAim(product_aim_level - 1); }
+ 182   1          else if (value == 7) { if (product_aim_level < 4) ProductAim(product_aim_level + 1); }
+ 183   1          else ProductAim(value);
+ 184   1      }
+ 185          
+ 186          static void ClockService(void)
+ 187          {
+ 188   1          uchar i;
+ 189   1          /* The RTC reply is optional. No waiting in boot, Ready or pulse timing. */
+ 190   1          if (real_time_flag)
+ 191   1          {
+ 192   2              real_time_flag = 0;
+ 193   2              for (i = 0; i < 6; i++) clock_bcd[i] = screen_clock_bcd[i];
+ 194   2          }
+ 195   1      }
+ 196          
+ 197          static void SessionFinish(void)
+ 198          {
+ 199   1          uchar i;
+ 200   1          uchar checksum = 0;
+ 201   1          ulong energy;
+ 202   1          ulong groups;
+ 203   1          uint elapsed_minutes10;
+ 204   1          if (!session_open) return;
+ 205   1          session_open = 0;
+ 206   1          groups = TotalPulse_U - session_first_total;
+ 207   1          if (!groups) { ProductRecord(0, SetFrequency); return; }
+ 208   1          energy = groups * session_energy;
+ 209   1          TotalPulse_benci += groups;
+ 210   1          TotalJoule_benci += energy;
+ 211   1          TotalJoule_benci_1 = TotalJoule_benci / 10UL;
+ 212   1          TotalJoule_U += energy; /* Nominal setting total, never measured energy. */
+ 213   1          Totalminutes_benci += (float)groups / SetFrequency / 6.0;
+ 214   1          ProductRecord(groups, SetFrequency);
+ 215   1          WriteLong(Address_TP_U_HH, TotalPulse_U);
+ 216   1          WriteLong(Address_TJ_U_HH, TotalJoule_U);
+ 217   1          for (i = 0; i < NF_HISTORY_SIZE; i++) history_record[i] = 0;
+ 218   1          for (i = 0; i < 6; i++) history_record[i] = clock_bcd[i];
+ 219   1          history_record[6] = (uchar)(groups >> 16);
+ 220   1          history_record[7] = (uchar)(groups >> 8);
+ 221   1          history_record[8] = (uchar)groups;
+ 222   1          history_record[9] = (uchar)(energy >> 16);
+ 223   1          history_record[10] = (uchar)(energy >> 8);
+ 224   1          history_record[11] = (uchar)energy;
+ 225   1          elapsed_minutes10 = (uint)(groups / ((ulong)SetFrequency * 6UL));
+ 226   1          history_record[12] = (uchar)(elapsed_minutes10 >> 8);
+ 227   1          history_record[13] = (uchar)elapsed_minutes10;
+ 228   1          history_record[15] = SetFrequency;
+ 229   1          history_record[16] = session_energy;
+ 230   1          history_record[17] = double_pluse_flag;
+ 231   1          for (i = 0; i < 30; i++) checksum ^= history_record[i];
+ 232   1          history_record[30] = checksum;
+ 233   1          history_record[31] = 0xA5;
+ 234   1          history_address = NF_HISTORY_BASE + (uint)history_next * NF_HISTORY_SIZE;
+ 235   1          WriteByte(history_address + 31, 0); /* Commit last; ignore incomplete records. */
+ 236   1          for (i = 0; i < 31; i++) WriteByte(history_address + i, history_record[i]);
+ 237   1          WriteByte(history_address + 31, 0xA5);
+ 238   1          history_next++;
+ 239   1          if (history_next >= NF_HISTORY_SLOTS) history_next = 0;
+ 240   1          if (history_count < NF_HISTORY_SLOTS) history_count++;
+C51 COMPILER V9.60.0.0   NORMALFLOW                                                        11/26/2026 21:20:10 PAGE 5   
+
+ 241   1          WriteByte(NF_HISTORY_META + 2, history_next);
+ 242   1          WriteByte(NF_HISTORY_META + 3, history_count);
+ 243   1      }
+ 244          
+ 245          void NormalFlowInit(void)
+ 246          {
+ 247   1          uchar i;
+ 248   1          normal_flow_active = 1;
+ 249   1          NormalFlowStop();
+ 250   1          normal_flow_fault = 0;
+ 251   1          biTestDianji = notTestDianji;
+ 252   1          PCA0CPM0 = 0;
+ 253   1          ucMaskByte = ReadByte(Address_ucMaskByte);
+ 254   1          SetFrequency_only = ReadByte(AddressFreq_left);
+ 255   1          if (SetFrequency_only < 3 || SetFrequency_only > 60) SetFrequency_only = 5;
+ 256   1          SetFrequency_double = ReadByte(AddressFreq_left_double);
+ 257   1          if (SetFrequency_double < 3 || SetFrequency_double > 60) SetFrequency_double = 3;
+ 258   1          SetEnergy_left_only = ReadByte(AddressEner_left);
+ 259   1          if (SetEnergy_left_only < minEner || SetEnergy_left_only > maxEner) SetEnergy_left_only = minEner;
+ 260   1          SetEnergy_left_double = ReadByte(AddressEner_left_double);
+ 261   1          if (SetEnergy_left_double < minEner || SetEnergy_left_double > maxEner) SetEnergy_left_double = minEne
+             -r;
+ 262   1          ProductSelectMode(MODE_FRAGMENT);
+ 263   1          SetFrequency = SetFrequency_only;
+ 264   1          SetEnergy_left = SetEnergy_left_only;
+ 265   1          TotalPulse_U = ReadLong(Address_TP_U_HH);
+ 266   1          TotalJoule_U = ReadLong(Address_TJ_U_HH);
+ 267   1          ProductStatsBoot();
+ 268   1          TotalPulse_benci = 0;
+ 269   1          TotalJoule_benci = 0;
+ 270   1          TotalJoule_benci_1 = 0;
+ 271   1          Totalminutes_benci = 0;
+ 272   1          if (ReadByte(NF_HISTORY_META) != 0x4F || ReadByte(NF_HISTORY_META + 1) != 0x4C)
+ 273   1          {
+ 274   2              history_next = 0;
+ 275   2              history_count = 0;
+ 276   2              WriteByte(NF_HISTORY_META + 2, 0);
+ 277   2              WriteByte(NF_HISTORY_META + 3, 0);
+ 278   2              WriteByte(NF_HISTORY_META, 0x4F);
+ 279   2              WriteByte(NF_HISTORY_META + 1, 0x4C);
+ 280   2          }
+ 281   1          else
+ 282   1          {
+ 283   2              history_next = ReadByte(NF_HISTORY_META + 2);
+ 284   2              history_count = ReadByte(NF_HISTORY_META + 3);
+ 285   2              if (history_next >= NF_HISTORY_SLOTS) history_next = 0;
+ 286   2              if (history_count > NF_HISTORY_SLOTS) history_count = 0;
+ 287   2          }
+ 288   1          for (i = 0; i < 6; i++) clock_bcd[i] = 0;
+ 289   1          Flag_ShowFeedBack = 0; /* No optical feedback exists in this product. */
+ 290   1          ProductAim(2);
+ 291   1          ValidateVPParams();
+ 292   1          NormalizeUser();
+ 293   1          for (i = 0; i < 6; i++) tuijian_database[i][2] = 0;
+ 294   1          change_picture(UI_MAIN);
+ 295   1          NormalFlowRefresh();
+ 296   1          read_realtime();
+ 297   1      }
+ 298          
+ 299          uchar NormalFlowStandby(void)
+ 300          {
+ 301   1          uchar key;
+C51 COMPILER V9.60.0.0   NORMALFLOW                                                        11/26/2026 21:20:10 PAGE 6   
+
+ 302   1          uchar fault;
+ 303   1          NormalFlowStop();
+ 304   1          SessionFinish();
+ 305   1          normal_stop_requested = 0;
+ 306   1          last_message = 255;
+ 307   1          NormalFlowRefresh();
+ 308   1          while (1)
+ 309   1          {
+ 310   2              ClockService();
+ 311   2              DS18B20_Service();
+ 312   2              ProductTelemetry(0);
+ 313   2              fault = NormalFlowInterlock();
+ 314   2              if (fault) StatusText(fault);
+ 315   2              else if (normal_flow_fault) StatusText(normal_flow_fault);
+ 316   2              else StatusText(!ProductModeCalibrated() ? 30 : (ProductMaintenanceDue() ? 29 : 20));
+ 317   2              if (rinterrupt_ld == rinterrupt_Yes)
+ 318   2              {
+ 319   3                  rinterrupt_ld = rinterrupt_No;
+ 320   3                  AimKey(aim_key_val);
+ 321   3              }
+ 322   2              if (rinterrupt != rinterrupt_Yes) continue;
+ 323   2              rinterrupt = rinterrupt_No;
+ 324   2              key = key_val;
+ 325   2              switch (key)
+ 326   2              {
+ 327   3                  case 0x00: if (SetFrequency > 3) SetFrequency--; break;
+ 328   3                  case 0x01: if (SetFrequency < 60) SetFrequency++; break;
+ 329   3                  case 0x02: if (SetEnergy_left > minEner) SetEnergy_left--; break;
+ 330   3                  case 0x03: if (SetEnergy_left < EnergyMaximum()) SetEnergy_left++; break;
+ 331   3                  case 0x04: case 0x05: case 0x06: case 0x07:
+ 332   3                      StatusText(26); continue;
+ 333   3                  case 0x08: continue; /* No legacy preset controls on the new main page. */
+ 334   3                  case 0x09: return 4; /* User maintenance totals page. */
+ 335   3                  case 0x0B: fls_flag = !fls_flag; if (!fls_flag) Pwm_LD(pwm_ld_data); break;
+ 336   3                  case 0x0E: AimKey(onf_flag ? 2 : 0); break;
+ 337   3                  case 0x18: case 0x19: StatusText(27); continue; /* Use calibrated curve PW. */
+ 338   3                  case 0x1A: case 0x1B: case 0x1C:
+ 339   3                      SaveUser();
+ 340   3                      ProductSelectMode(key == 0x1B ? MODE_POPCORN : (key == 0x1C ? MODE_DUST : MODE_FRAGMENT));
+ 341   3                      SetFrequency = double_pluse_flag ? SetFrequency_double : SetFrequency_only;
+ 342   3                      SetEnergy_left = double_pluse_flag ? SetEnergy_left_double : SetEnergy_left_only;
+ 343   3                      break;
+ 344   3                  case 0x0D:
+ 345   3                      if (!ProductModeCalibrated()) { StatusText(30); continue; }
+ 346   3                      normal_flow_fault = NormalFlowInterlock();
+ 347   3                      if (normal_flow_fault) { StatusText(normal_flow_fault); continue; }
+ 348   3                      if (P4 & 0x40) { StatusText(21); continue; }
+ 349   3                      SaveUser();
+ 350   3                      return 2;
+ 351   3                  default: continue;
+ 352   3              }
+ 353   2              NormalizeUser();
+ 354   2              normal_flow_fault = 0;
+ 355   2              NormalFlowRefresh();
+ 356   2          }
+ 357   1      }
+ 358          
+ 359          uchar NormalFlowReady(void)
+ 360          {
+ 361   1          uchar key;
+ 362   1          uchar fault;
+ 363   1          uchar ticks;
+C51 COMPILER V9.60.0.0   NORMALFLOW                                                        11/26/2026 21:20:10 PAGE 7   
+
+ 364   1          uchar message;
+ 365   1          bit released = 0;
+ 366   1          NormalFlowStop();
+ 367   1          normal_flow_fault = NormalFlowInterlock();
+ 368   1          if (normal_flow_fault) return 1;
+ 369   1          if (!ProductModeCalibrated()) { StatusText(30); return 1; }
+ 370   1          normal_flow_state = 1;
+ 371   1          ProductSelectionColors();
+ 372   1          normal_flow_fault = 0;
+ 373   1          normal_stop_requested = 0;
+ 374   1          open_loop_fault = 0;
+ 375   1          NormalizeUser();
+ 376   1          ValidateVPParams();
+ 377   1          ProductPreparePulseParams();
+ 378   1          VP_Volt = UserVoltage(); /* User energy does not overwrite engineering energy. */
+ 379   1          fnDischangVolt_OutPut_uiA(VP_Volt);
+ 380   1          CJDQ = JDQ_Open;
+ 381   1          OpenLoopSimmerStart();
+ 382   1          read_realtime();
+ 383   1          last_message = 255;
+ 384   1          time_stamp = open_loop_10ms_tick;
+ 385   1          while (1)
+ 386   1          {
+ 387   2              ClockService();
+ 388   2              DS18B20_Service();
+ 389   2              ProductTelemetry(0);
+ 390   2              ticks = (uchar)(open_loop_10ms_tick - time_stamp);
+ 391   2              time_stamp = open_loop_10ms_tick;
+ 392   2              if (session_open) session_ticks += ticks;
+ 393   2              OpenLoopSimmerService();
+ 394   2              fault = NormalFlowInterlock();
+ 395   2              if (!fault && (open_loop_simmer_state == 4 || open_loop_fault))
+ 396   2                  fault = normal_flow_fault ? normal_flow_fault : NF_SIMMER;
+ 397   2              if (!fault && normal_flow_fault) fault = normal_flow_fault;
+ 398   2              if (fault)
+ 399   2              {
+ 400   3                  normal_flow_fault = fault;
+ 401   3                  NormalFlowStop();
+ 402   3                  SessionFinish();
+ 403   3                  ProductSelectionColors();
+ 404   3                  StatusText(fault);
+ 405   3                  return 1;
+ 406   3              }
+ 407   2              if (normal_stop_requested || rinterrupt == rinterrupt_Yes)
+ 408   2              {
+ 409   3                  rinterrupt = rinterrupt_No;
+ 410   3                  key = key_val;
+ 411   3                  if (normal_stop_requested || key == 0x0C || key == 0x09)
+ 412   3                  {
+ 413   4                      NormalFlowStop();
+ 414   4                      SessionFinish();
+ 415   4                      ProductSelectionColors();
+ 416   4                      return key == 0x09 ? 4 : 1;
+ 417   4                  }
+ 418   3                  if (key == 0x0E) AimKey(onf_flag ? 2 : 0);
+ 419   3                  /* Parameter changes require standby: no live DAC or mode changes. */
+ 420   3              }
+ 421   2              if (rinterrupt_ld == rinterrupt_Yes)
+ 422   2              {
+ 423   3                  rinterrupt_ld = rinterrupt_No;
+ 424   3                  AimKey(aim_key_val);
+ 425   3              }
+C51 COMPILER V9.60.0.0   NORMALFLOW                                                        11/26/2026 21:20:10 PAGE 8   
+
+ 426   2              if (!(P4 & 0x40))
+ 427   2              {
+ 428   3                  released = 1;
+ 429   3                  if (open_loop_scheduler_active)
+ 430   3                  {
+ 431   4                      OpenLoopStopPulses();
+ 432   4                      biDischanging = Dischanging_No;
+ 433   4                      normal_flow_state = 1;
+ 434   4                      SessionFinish();
+ 435   4                  }
+ 436   3              }
+ 437   2              else if (released && VP_Volt && open_loop_simmer_state == 3 && !open_loop_scheduler_active)
+ 438   2              {
+ 439   3                  CurPulse = 0;
+ 440   3                  session_ticks = 0;
+ 441   3                  session_first_total = TotalPulse_U;
+ 442   3                  time_stamp = open_loop_10ms_tick;
+ 443   3                  session_energy = SetEnergy_left;
+ 444   3                  session_open = 1;
+ 445   3                  normal_flow_state = 2;
+ 446   3                  biDischanging = Dischanging_Yes;
+ 447   3                  OpenLoopStartPulses();
+ 448   3              }
+ 449   2              if (!released) message = 21;
+ 450   2              else if (!VP_Volt) message = 28;
+ 451   2              else if (open_loop_simmer_state != 3) message = 22;
+ 452   2              else if (!(P6 & 0x10) && !Pulse_time_flag) message = 23;
+ 453   2              else if (P4 & 0x40) message = 25;
+ 454   2              else message = 24;
+ 455   2              StatusText(message);
+ 456   2          }
+ 457   1      }
+ 458          
+ 459          void NormalFlowHistory(void)
+ 460          {
+ 461   1          uchar row;
+ 462   1          uchar slot;
+ 463   1          uchar i;
+ 464   1          uchar checksum;
+ 465   1          NormalFlowStop();
+ 466   1          SessionFinish();
+ 467   1          fnShowwork_info_benci();
+ 468   1          for (row = 1; row <= 10; row++)
+ 469   1          {
+ 470   2              fnShowwork_info_lishiqingchu(row);
+ 471   2              if (row > history_count) continue;
+ 472   2              slot = history_next >= row ? history_next - row : history_next + NF_HISTORY_SLOTS - row;
+ 473   2              history_address = NF_HISTORY_BASE + (uint)slot * NF_HISTORY_SIZE;
+ 474   2              read_data(0xA0, history_address, history_record, NF_HISTORY_SIZE);
+ 475   2              checksum = 0;
+ 476   2              for (i = 0; i < 30; i++) checksum ^= history_record[i];
+ 477   2              if (history_record[31] != 0xA5 || checksum != history_record[30]) continue;
+ 478   2              for (i = 0; i < 15; i++) work_info_read[i] = history_record[i];
+ 479   2              fnShowwork_info_lishi(row);
+ 480   2          }
+ 481   1          change_picture(0x03);
+ 482   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =   4013    ----
+   CONSTANT SIZE    =    219    ----
+C51 COMPILER V9.60.0.0   NORMALFLOW                                                        11/26/2026 21:20:10 PAGE 9   
+
+   XDATA SIZE       =     53      37
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----    ----
+   IDATA SIZE       =      2    ----
+   BIT SIZE         =      3       1
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

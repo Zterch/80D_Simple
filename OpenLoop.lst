@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   OPENLOOP                                                          11/21/2026 20:20:07 PAGE 1   
+C51 COMPILER V9.60.0.0   OPENLOOP                                                          11/26/2026 21:20:10 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE OPENLOOP
@@ -24,210 +24,282 @@ line level    source
   14          static uint idata reload_gap;
   15          static uint idata reload_second;
   16          
-  17          void OpenLoopStopPulses(void)
-  18          {
-  19   1          ET2 = 0;
-  20   1          ET0 = 0;
-  21   1          TR2 = 0;
-  22   1          TR0 = 0;
-  23   1          PULSE = 0;
-  24   1          TF0 = 0;
-  25   1          TF2 = 0;
-  26   1          EXF2 = 0;
-  27   1          Pulse_time_flag = 0;
-  28   1          open_loop_pulse_stage = 0;
-  29   1          if (open_loop_scheduler_active) PT0 = saved_pt0;
-  30   1          open_loop_scheduler_active = 0;
-  31   1          CCDFD = 1;
-  32   1          CNL = 1;                /* Energy feedback integrator is unused. */
-  33   1      }
-  34          
-  35          void OpenLoopSimmerOff(void)
-  36          {
-  37   1          CYR_A = YR_Close;
-  38   1          CYR_B = YR_Close;
-  39   1          yra_flag = 0;
-  40   1          yrb_flag = 0;
-  41   1          open_loop_simmer_state = 0;
-  42   1          open_loop_simmer_attempts = 0;
-  43   1      }
-  44          
-  45          void OpenLoopSimmerStart(void)
-  46          {
-  47   1          OpenLoopSimmerOff();
-  48   1          open_loop_simmer_attempts = 1;
-  49   1          simmer_stamp = open_loop_10ms_tick;
-  50   1          open_loop_simmer_state = 1;
-  51   1          yra_flag = 1;
-  52   1          CYR_A = YR_Open;
-  53   1      }
-  54          
-C51 COMPILER V9.60.0.0   OPENLOOP                                                          11/21/2026 20:20:07 PAGE 2   
+  17          /* Read these only after releasing the pedal. They reset on the next pedal run.
+  18           * Ready snapshots describe the digital feedback, not stored or optical energy.
+  19           * Gap observations are sampled by Timer2 (about 100 us), so short transitions
+  20           * may be missed. No diagnostic value changes the fixed pair timing policy.
+  21           */
+  22          volatile uint idata ol_diag_first_count = 0;
+  23          volatile uint idata ol_diag_second_count = 0;
+  24          volatile uint idata ol_diag_second_not_ready_count = 0;
+  25          volatile uint idata ol_diag_first_ticks = 0;
+  26          volatile uint idata ol_diag_second_ticks = 0;
+  27          volatile uint idata ol_diag_gap_ticks = 0;
+  28          volatile uchar ol_diag_first_end_ready = 0;
+  29          volatile uchar ol_diag_second_start_ready = 0;
+  30          volatile uchar ol_diag_gap_saw_not_ready = 0;
+  31          volatile uchar ol_diag_gap_ready_returned = 0;
+  32          
+  33          void OpenLoopStopPulses(void)
+  34          {
+  35   1          ET2 = 0;
+  36   1          ET0 = 0;
+  37   1          TR2 = 0;
+  38   1          TR0 = 0;
+  39   1          PULSE = 0;
+  40   1          TF0 = 0;
+  41   1          TF2 = 0;
+  42   1          EXF2 = 0;
+  43   1          Pulse_time_flag = 0;
+  44   1          open_loop_pulse_stage = 0;
+  45   1          if (open_loop_scheduler_active) PT0 = saved_pt0;
+  46   1          open_loop_scheduler_active = 0;
+  47   1          CCDFD = 1;
+  48   1          CNL = 1;                /* Energy feedback integrator is unused. */
+  49   1      }
+  50          
+  51          void OpenLoopSimmerOff(void)
+  52          {
+  53   1          CYR_A = YR_Close;
+  54   1          CYR_B = YR_Close;
+C51 COMPILER V9.60.0.0   OPENLOOP                                                          11/26/2026 21:20:10 PAGE 2   
 
-  55          void OpenLoopSimmerService(void)
-  56          {
-  57   1          uchar elapsed;
-  58   1          elapsed = (uchar)(open_loop_10ms_tick - simmer_stamp);
-  59   1          if (open_loop_simmer_state == 1)
-  60   1          {
-  61   2              if (P6 & 0x02)
-  62   2                  open_loop_simmer_state = 3;
-  63   2              else if (elapsed >= 50)
-  64   2              {
-  65   3                  CYR_A = YR_Close;
-  66   3                  simmer_stamp = open_loop_10ms_tick;
-  67   3                  if (open_loop_simmer_attempts >= 3)
-  68   3                  {
-  69   4                      yra_flag = 0;
-  70   4                      open_loop_simmer_state = 4;
-  71   4                  }
-  72   3                  else open_loop_simmer_state = 2;
-  73   3              }
-  74   2          }
-  75   1          else if (open_loop_simmer_state == 2 && elapsed >= 50)
+  55   1          yra_flag = 0;
+  56   1          yrb_flag = 0;
+  57   1          open_loop_simmer_state = 0;
+  58   1          open_loop_simmer_attempts = 0;
+  59   1      }
+  60          
+  61          void OpenLoopSimmerStart(void)
+  62          {
+  63   1          OpenLoopSimmerOff();
+  64   1          open_loop_simmer_attempts = 1;
+  65   1          simmer_stamp = open_loop_10ms_tick;
+  66   1          open_loop_simmer_state = 1;
+  67   1          yra_flag = 1;
+  68   1          CYR_A = YR_Open;
+  69   1      }
+  70          
+  71          void OpenLoopSimmerService(void)
+  72          {
+  73   1          uchar elapsed;
+  74   1          elapsed = (uchar)(open_loop_10ms_tick - simmer_stamp);
+  75   1          if (open_loop_simmer_state == 1)
   76   1          {
-  77   2              open_loop_simmer_attempts++;
-  78   2              simmer_stamp = open_loop_10ms_tick;
-  79   2              CYR_A = YR_Open;
-  80   2              open_loop_simmer_state = 1;
-  81   2          }
-  82   1          else if (open_loop_simmer_state == 3 && !(P6 & 0x02))
-  83   1          {
-  84   2              CYR_A = YR_Close;
-  85   2              yra_flag = 0;
-  86   2              open_loop_simmer_state = 4;
-  87   2          }
-  88   1      }
-  89          
-  90          void OpenLoopStartPulses(void)
-  91          {
-  92   1          OpenLoopStopPulses();
-  93   1          NormalizeOpenLoopPulseParams();
-  94   1          /* One timer interrupt per edge, rather than stopping/reloading every 50 us.
-  95   1           * One 50 us unit is 92.16 counts at SYSCLK/12 = 1.8432 MHz.
-  96   1           */
-  97   1          reload_first = (uint)(65536UL - ((ulong)Pulse_time * 2304UL + 12UL) / 25UL);
-  98   1          reload_second = (uint)(65536UL - ((ulong)Pulse_time2 * 2304UL + 12UL) / 25UL);
-  99   1          reload_gap = 0;
- 100   1          if (double_pluse_flag)
- 101   1              reload_gap = (uint)(65536UL - ((ulong)(Pulse_jiange - Pulse_time) * 2304UL + 12UL) / 25UL);
- 102   1          open_loop_frequency = SetFrequency;
- 103   1          if (open_loop_frequency < 3) open_loop_frequency = 3;
- 104   1          if (open_loop_frequency > 60) open_loop_frequency = 60;
- 105   1          open_loop_phase = 10017 - open_loop_frequency;
- 106   1          open_loop_fault = 0;
- 107   1          saved_pt0 = PT0;
- 108   1          PT0 = 1;                /* Pulse edges may preempt ordinary serial/Timer2 ISRs. */
- 109   1          TMOD = (TMOD & 0xF0) | 0x01;
- 110   1          biChoiceT2Fun = T2Fun1;
- 111   1          capture = T2SpringDischarge_DingWei;
- 112   1          T2CON = 0;
- 113   1          RCAP2H = 0xFF;
- 114   1          RCAP2L = 0x48;
- 115   1          TH2 = RCAP2H;
- 116   1          TL2 = RCAP2L;
-C51 COMPILER V9.60.0.0   OPENLOOP                                                          11/21/2026 20:20:07 PAGE 3   
+  77   2              if (P6 & 0x02)
+  78   2                  open_loop_simmer_state = 3;
+  79   2              else if (elapsed >= 50)
+  80   2              {
+  81   3                  CYR_A = YR_Close;
+  82   3                  simmer_stamp = open_loop_10ms_tick;
+  83   3                  if (open_loop_simmer_attempts >= 3)
+  84   3                  {
+  85   4                      yra_flag = 0;
+  86   4                      open_loop_simmer_state = 4;
+  87   4                  }
+  88   3                  else open_loop_simmer_state = 2;
+  89   3              }
+  90   2          }
+  91   1          else if (open_loop_simmer_state == 2 && elapsed >= 50)
+  92   1          {
+  93   2              open_loop_simmer_attempts++;
+  94   2              simmer_stamp = open_loop_10ms_tick;
+  95   2              CYR_A = YR_Open;
+  96   2              open_loop_simmer_state = 1;
+  97   2          }
+  98   1          else if (open_loop_simmer_state == 3 && !(P6 & 0x02))
+  99   1          {
+ 100   2              CYR_A = YR_Close;
+ 101   2              yra_flag = 0;
+ 102   2              open_loop_simmer_state = 4;
+ 103   2          }
+ 104   1      }
+ 105          
+ 106          void OpenLoopStartPulses(void)
+ 107          {
+ 108   1          OpenLoopStopPulses();
+ 109   1          if (normal_flow_active) ProductPreparePulseParams();
+ 110   1          else EngineeringNormalizePulses();
+ 111   1          /* One timer interrupt per edge, rather than stopping/reloading every 50 us.
+ 112   1           * One 50 us unit is 92.16 counts at SYSCLK/12 = 1.8432 MHz.
+ 113   1           */
+ 114   1          reload_first = (uint)(65536UL - ((ulong)Pulse_time * 2304UL + 12UL) / 25UL);
+ 115   1          reload_second = (uint)(65536UL - ((ulong)Pulse_time2 * 2304UL + 12UL) / 25UL);
+ 116   1          reload_gap = 0;
+C51 COMPILER V9.60.0.0   OPENLOOP                                                          11/26/2026 21:20:10 PAGE 3   
 
- 117   1          TF2 = 0;
- 118   1          EXF2 = 0;
- 119   1          open_loop_scheduler_active = 1;
- 120   1          ET2 = 1;
- 121   1          TR2 = 1;
- 122   1      }
- 123          
- 124          void OpenLoopTimer2Tick(void)
- 125          {
- 126   1          if (!TF2)
- 127   1          {
- 128   2              EXF2 = 0;
- 129   2              return;
- 130   2          }
- 131   1          TF2 = 0;
- 132   1          EXF2 = 0;
- 133   1          /* Loss of charged feedback pauses new pairs; it MUST NOT remove the
- 134   1           * charging reference or cut short a pair that has already started.
- 135   1           */
- 136   1          if (!(P4 & 0x40) || !(P6 & 0x02) || CYR_A != YR_Open)
- 137   1          {
- 138   2              PULSE = 0;
- 139   2              ET0 = 0;
- 140   2              TR0 = 0;
- 141   2              TF0 = 0;
- 142   2              Pulse_time_flag = 0;
- 143   2              open_loop_pulse_stage = 0;
- 144   2              if (!(P6 & 0x02) || CYR_A != YR_Open) open_loop_fault = 1;
- 145   2              return;
- 146   2          }
- 147   1          if (open_loop_fault) return;
- 148   1          open_loop_phase += open_loop_frequency;
- 149   1          if (open_loop_phase >= 10017)
- 150   1          {
- 151   2              open_loop_phase -= 10017;
- 152   2              if (!Pulse_time_flag && (P6 & 0x10))
- 153   2              {
- 154   3                  TR0 = 0;
- 155   3                  TL0 = (uchar)reload_first;
- 156   3                  TH0 = (uchar)(reload_first >> 8);
- 157   3                  TF0 = 0;
- 158   3                  open_loop_pulse_stage = 1;
- 159   3                  Pulse_time_flag = 1;
- 160   3                  ET0 = 1;
- 161   3                  PULSE = 1;
- 162   3                  TR0 = 1;
- 163   3              }
- 164   2          }
- 165   1      }
- 166          
- 167          void OpenLoopTimer0Edge(void)
- 168          {
- 169   1          /* End the current high level before accounting or preparing the next edge. */
- 170   1          PULSE = 0;
- 171   1          TR0 = 0;
- 172   1          TF0 = 0;
- 173   1          if (!Pulse_time_flag || !(P4 & 0x40) || !(P6 & 0x02) || CYR_A != YR_Open)
- 174   1          {
- 175   2              ET0 = 0;
- 176   2              Pulse_time_flag = 0;
- 177   2              open_loop_pulse_stage = 0;
- 178   2              if (!(P6 & 0x02) || CYR_A != YR_Open) open_loop_fault = 1;
-C51 COMPILER V9.60.0.0   OPENLOOP                                                          11/21/2026 20:20:07 PAGE 4   
+ 117   1          if (double_pluse_flag)
+ 118   1              reload_gap = (uint)(65536UL - ((ulong)Pulse_jiange * 2304UL + 12UL) / 25UL);
+ 119   1          ol_diag_first_ticks = (uint)(65536UL - reload_first);
+ 120   1          ol_diag_second_ticks = (uint)(65536UL - reload_second);
+ 121   1          ol_diag_gap_ticks = double_pluse_flag ? (uint)(65536UL - reload_gap) : 0;
+ 122   1          ol_diag_first_count = 0;
+ 123   1          ol_diag_second_count = 0;
+ 124   1          ol_diag_second_not_ready_count = 0;
+ 125   1          ol_diag_first_end_ready = 0;
+ 126   1          ol_diag_second_start_ready = 0;
+ 127   1          ol_diag_gap_saw_not_ready = 0;
+ 128   1          ol_diag_gap_ready_returned = 0;
+ 129   1          open_loop_frequency = SetFrequency;
+ 130   1          if (open_loop_frequency < 3) open_loop_frequency = 3;
+ 131   1          if (open_loop_frequency > 60) open_loop_frequency = 60;
+ 132   1          open_loop_phase = 10017 - open_loop_frequency;
+ 133   1          open_loop_fault = 0;
+ 134   1          saved_pt0 = PT0;
+ 135   1          PT0 = 1;                /* Pulse edges may preempt ordinary serial/Timer2 ISRs. */
+ 136   1          TMOD = (TMOD & 0xF0) | 0x01;
+ 137   1          biChoiceT2Fun = T2Fun1;
+ 138   1          capture = T2SpringDischarge_DingWei;
+ 139   1          T2CON = 0;
+ 140   1          RCAP2H = 0xFF;
+ 141   1          RCAP2L = 0x48;
+ 142   1          TH2 = RCAP2H;
+ 143   1          TL2 = RCAP2L;
+ 144   1          TF2 = 0;
+ 145   1          EXF2 = 0;
+ 146   1          open_loop_scheduler_active = 1;
+ 147   1          ET2 = 1;
+ 148   1          TR2 = 1;
+ 149   1      }
+ 150          
+ 151          void OpenLoopTimer2Tick(void)
+ 152          {
+ 153   1          if (!TF2)
+ 154   1          {
+ 155   2              EXF2 = 0;
+ 156   2              return;
+ 157   2          }
+ 158   1          TF2 = 0;
+ 159   1          EXF2 = 0;
+ 160   1          /* Loss of charged feedback pauses new pairs; it MUST NOT remove the
+ 161   1           * charging reference or cut short a pair that has already started.
+ 162   1           */
+ 163   1          if (normal_flow_active)
+ 164   1          {
+ 165   2              if (!normal_flow_fault) normal_flow_fault = NormalFlowInterlock();
+ 166   2              if (normal_flow_fault || normal_stop_requested)
+ 167   2              {
+ 168   3                  PULSE = 0;
+ 169   3                  ET0 = 0;
+ 170   3                  TR0 = 0;
+ 171   3                  TF0 = 0;
+ 172   3                  Pulse_time_flag = 0;
+ 173   3                  open_loop_pulse_stage = 0;
+ 174   3                  if (normal_flow_fault) open_loop_fault = 1;
+ 175   3                  return;
+ 176   3              }
+ 177   2          }
+ 178   1          if (!(P4 & 0x40) || !(P6 & 0x02) || CYR_A != YR_Open)
+C51 COMPILER V9.60.0.0   OPENLOOP                                                          11/26/2026 21:20:10 PAGE 4   
 
- 179   2              return;
- 180   2          }
- 181   1          if (open_loop_pulse_stage == 1 && double_pluse_flag)
- 182   1          {
- 183   2              TL0 = (uchar)reload_gap;
- 184   2              TH0 = (uchar)(reload_gap >> 8);
- 185   2              open_loop_pulse_stage = 2;
- 186   2              TR0 = 1;
- 187   2          }
- 188   1          else if (open_loop_pulse_stage == 2)
- 189   1          {
- 190   2              TL0 = (uchar)reload_second;
- 191   2              TH0 = (uchar)(reload_second >> 8);
- 192   2              open_loop_pulse_stage = 3;
- 193   2              PULSE = 1;
- 194   2              TR0 = 1;
+ 179   1          {
+ 180   2              PULSE = 0;
+ 181   2              ET0 = 0;
+ 182   2              TR0 = 0;
+ 183   2              TF0 = 0;
+ 184   2              Pulse_time_flag = 0;
+ 185   2              open_loop_pulse_stage = 0;
+ 186   2              if (!(P6 & 0x02) || CYR_A != YR_Open) open_loop_fault = 1;
+ 187   2              return;
+ 188   2          }
+ 189   1          if (open_loop_fault) return;
+ 190   1          if (!normal_flow_active && engineering_voltage_pending) return;
+ 191   1          if (open_loop_pulse_stage == 2)
+ 192   1          {
+ 193   2              if (!(P6 & 0x10)) ol_diag_gap_saw_not_ready = 1;
+ 194   2              else if (ol_diag_gap_saw_not_ready) ol_diag_gap_ready_returned = 1;
  195   2          }
- 196   1          else
- 197   1          {
- 198   2              ET0 = 0;
- 199   2              Pulse_time_flag = 0;
- 200   2              open_loop_pulse_stage = 0;
- 201   2              TotalPulse_U++;
- 202   2              CurPulse++;
- 203   2              ucDischangingDianJi_T2overflows = 0;
- 204   2          }
- 205   1      }
+ 196   1          open_loop_phase += open_loop_frequency;
+ 197   1          if (open_loop_phase >= 10017)
+ 198   1          {
+ 199   2              open_loop_phase -= 10017;
+ 200   2              if (!Pulse_time_flag && !ds18_bus_busy && (P6 & 0x10))
+ 201   2              {
+ 202   3                  ol_diag_first_count++;
+ 203   3                  if (normal_flow_active) product_actual_pulses++;
+ 204   3                  TR0 = 0;
+ 205   3                  TL0 = (uchar)reload_first;
+ 206   3                  TH0 = (uchar)(reload_first >> 8);
+ 207   3                  TF0 = 0;
+ 208   3                  open_loop_pulse_stage = 1;
+ 209   3                  Pulse_time_flag = 1;
+ 210   3                  ET0 = 1;
+ 211   3                  PULSE = 1;
+ 212   3                  TR0 = 1;
+ 213   3              }
+ 214   2          }
+ 215   1      }
+ 216          
+ 217          void OpenLoopTimer0Edge(void)
+ 218          {
+ 219   1          /* End the current high level before accounting or preparing the next edge. */
+ 220   1          PULSE = 0;
+ 221   1          TR0 = 0;
+ 222   1          TF0 = 0;
+ 223   1          if (normal_flow_active)
+ 224   1          {
+ 225   2              if (!normal_flow_fault) normal_flow_fault = NormalFlowInterlock();
+ 226   2              if (normal_flow_fault || normal_stop_requested)
+ 227   2              {
+ 228   3                  ET0 = 0;
+ 229   3                  Pulse_time_flag = 0;
+ 230   3                  open_loop_pulse_stage = 0;
+ 231   3                  if (normal_flow_fault) open_loop_fault = 1;
+ 232   3                  return;
+ 233   3              }
+ 234   2          }
+ 235   1          if (!Pulse_time_flag || !(P4 & 0x40) || !(P6 & 0x02) || CYR_A != YR_Open)
+ 236   1          {
+ 237   2              ET0 = 0;
+ 238   2              Pulse_time_flag = 0;
+ 239   2              open_loop_pulse_stage = 0;
+ 240   2              if (!(P6 & 0x02) || CYR_A != YR_Open) open_loop_fault = 1;
+C51 COMPILER V9.60.0.0   OPENLOOP                                                          11/26/2026 21:20:10 PAGE 5   
+
+ 241   2              return;
+ 242   2          }
+ 243   1          if (open_loop_pulse_stage == 1 && double_pluse_flag)
+ 244   1          {
+ 245   2              ol_diag_first_end_ready = (P6 & 0x10) ? 1 : 0;
+ 246   2              ol_diag_gap_saw_not_ready = !ol_diag_first_end_ready;
+ 247   2              ol_diag_gap_ready_returned = 0;
+ 248   2              TL0 = (uchar)reload_gap;
+ 249   2              TH0 = (uchar)(reload_gap >> 8);
+ 250   2              open_loop_pulse_stage = 2;
+ 251   2              TR0 = 1;
+ 252   2          }
+ 253   1          else if (open_loop_pulse_stage == 2)
+ 254   1          {
+ 255   2              ol_diag_second_start_ready = (P6 & 0x10) ? 1 : 0;
+ 256   2              ol_diag_second_count++;
+ 257   2              if (normal_flow_active) product_actual_pulses++;
+ 258   2              if (!ol_diag_second_start_ready) ol_diag_second_not_ready_count++;
+ 259   2              else if (ol_diag_gap_saw_not_ready) ol_diag_gap_ready_returned = 1;
+ 260   2              TL0 = (uchar)reload_second;
+ 261   2              TH0 = (uchar)(reload_second >> 8);
+ 262   2              open_loop_pulse_stage = 3;
+ 263   2              PULSE = 1;
+ 264   2              TR0 = 1;
+ 265   2          }
+ 266   1          else
+ 267   1          {
+ 268   2              ET0 = 0;
+ 269   2              Pulse_time_flag = 0;
+ 270   2              open_loop_pulse_stage = 0;
+ 271   2              TotalPulse_U++;
+ 272   2              CurPulse++;
+ 273   2              ucDischangingDianJi_T2overflows = 0;
+ 274   2          }
+ 275   1      }
 
 
 MODULE INFORMATION:   STATIC OVERLAYABLE
-   CODE SIZE        =    762    ----
+   CODE SIZE        =   1177    ----
    CONSTANT SIZE    =   ----    ----
-   XDATA SIZE       =      5    ----
+   XDATA SIZE       =      9    ----
    PDATA SIZE       =   ----    ----
    DATA SIZE        =   ----    ----
-   IDATA SIZE       =      6    ----
+   IDATA SIZE       =     18    ----
    BIT SIZE         =      2    ----
 END OF MODULE INFORMATION.
 

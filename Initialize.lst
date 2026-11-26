@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 1   
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE INITIALIZE
@@ -15,899 +15,846 @@ line level    source
    5          
    6          /*初始化子程序*/
    7          #if 1
-   8          void Initialize ( void )
+   8          void Initialize(void)
    9          {
-  10   1      
-  11   1          /*初始化*/
-  12   1          Reset_Sources_Init();    // 禁看门狗
-  13   1          Port_IO_Init();          // 端口 + 交叉开关
-  14   1          DS18B20_GPIO_Init();
-*** WARNING C206 IN LINE 14 OF source\Initialize.C: 'DS18B20_GPIO_Init': missing function-prototype
-  15   1          Oscillator_Init();       // 外部 22.1184MHz 晶振
-  16   1          Timer0Init();            // 50us 定时
-  17   1          Timer3Init();            // 10ms 定时
-  18   1          ADC0_Init();
-  19   1          DAC0_Init();
-  20   1          init_smbus();            // SMBus 给 AT24C512
-  21   1          UART0_Init();            // 调试/上位机
-  22   1          UART1_Init();            // RFID 模块
-  23   1          Pwm_LD_init();           // 指示光 PWM
-  24   1          EA = 1; 
-  25   1          Delay_1s(); 
-  26   1          Delay_1s(); 
-  27   1        
-  28   1          //先写一次 否则直接读EEPROM 会有问题                         
-  29   1          saveshuzu[0] = 0;                
-  30   1          write_data(0xa0, 0, saveshuzu, 1);  
-  31   1          Delay_1s();
-  32   1        
-  33   1          // 2. ================= 关键修改：在这里调用读取函数 =================
-  34   1          Safe_Read_VP_Params();   // 上电先读取所有 V-P 曲线参数！
-  35   1          // ==================================================================
-  36   1        
-  37   1          // ==========================================
-  38   1          // 3. 判断是否进入开环工程模式
-  39   1          // ==========================================
-  40   1          /*8051 的 P5 端口不能位寻址（P5 地址 0x85 不是 8 的倍数，
-  41   1           *只有地址是 8 的倍数的 SFR 才能位寻址，比如 P0=0x80、P1=0x90、P2=0xA0、P3=0xB0）。
-  42   1           *先读整个字节到 RAM 变量，再用 sbit 访问它的位：*/
-  43   1          P5status = P5;
-  44   1          if (KAIHUAN == 1)      //判断是否进入开环状态
-  45   1          {   
-  46   2              change_picture(0x00);
-  47   2              test1_6function(); // 进入开环测试（死循环）  
-  48   2          }
-  49   1          
-  50   1         
-  51   1          
-  52   1          
-  53   1          // 4. 正常医疗模式的流程
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 2   
+  10   1          Reset_Sources_Init();
+  11   1          Port_IO_Init();
+  12   1          Oscillator_Init();
+  13   1          Timer0Init();
+  14   1          Timer3Init();
+  15   1          DAC0_Init();
+  16   1          fnDischangVolt_OutPut_uiA(0);
+  17   1          fnDischangVolt_OutPut_uiB(0);
+  18   1          init_smbus();
+  19   1          UART0_Init();
+  20   1          UART1_Init();
+  21   1          Pwm_LD_init();
+  22   1          DS18B20_GPIO_Init();
+  23   1          CCDFD = 1;
+  24   1          PULSE = 0;
+  25   1          CA = 1;
+  26   1          CB = 0;
+  27   1          EA = 1;
+  28   1          Delay_1s();
+  29   1          Delay_1s();
+  30   1          saveshuzu[0] = 0;                           //先写一次 否则直接读EEPROM 会有问题
+  31   1          write_data(0xa0,0,saveshuzu,1); 
+  32   1          Delay_1s();
+  33   1          Safe_Read_VP_Params();
+  34   1          ProductInit();
+  35   1          P5status = P5;
+  36   1          if (KAIHUAN == 0)
+  37   1          {
+  38   2              ADC0_Init(); /* Legacy engineering diagnostics only, not energy control. */
+  39   2              ProductPasswordPage();
+  40   2              test1_6function();
+  41   2          }
+  42   1          NormalFlowInit();
+  43   1      }
+  44          
+  45          
+  46          void Reset_Sources_Init()
+  47          {
+  48   1          WDTCN     = 0xDE;
+  49   1          WDTCN     = 0xAD;    //禁止看门狗
+  50   1      }
+  51          
+  52          void Port_IO_Init()
+  53          {
+  54   1          P1MDOUT   = 0x00;   // P1为开漏输出
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 2   
 
-  54   1          change_picture(0x01);
-  55   1          Delay_1s();   //加延时,不然自检函数中的串口发送会干扰上一条切图按钮
-  56   1          LCDzhiliaojizijian();
-  57   1          
-  58   1          
-  59   1           /*初始化工作参数*/
-  60   1          Initialize_5Parameter();  // 里面包含了频率、能量、V-P曲线参数等
-  61   1          /*设置某些参数*/
-  62   1          Initialize_Other_Parameter();// 里面包含了频率、能量、V-P曲线参数等
-  63   1          
-  64   1          // 5. 开机硬件自检（吸合压缩机、预燃、检测光纤等）
-  65   1          /*开机自检*/
-  66   1          //吸合压缩机
-  67   1          CJDQ = JDQ_Open;
-  68   1          Delay_1s();
-  69   1          CA = 0;
-  70   1          CB = 1;   /*取单路沿,上升沿*/ 
-  71   1            
-  72   1          //预燃监测
-  73   1          fnYuRan_Off();
-  74   1          fnYuRan_On();
-  75   1          
-  76   1          //光闸检测    
-  77   1          fnguangzha_on();
-  78   1          fnguangzha_off();
-  79   1          Delay_1s();
-  80   1          
-  81   1          //启动步进电机
-  82   1          fnSlowStartupDrive();   //启动到2.5HZ
-  83   1          fnDianJiCheckAdjust(5);
-  84   1          
-  85   1          
-  86   1          CheckPowerOn();
-  87   1          fnGenJuShangCiPinLvTiaoZheng(SetFrequency);
-  88   1          fnDianJiCheckAdjust(SetFrequency);
-  89   1          pwm_ld_data = 20000;  //指示灯亮度为40%
-  90   1          Pwm_LD(pwm_ld_data);
-  91   1          //Alarm(sound2);
-  92   1          return;
-  93   1      }
-  94          
-  95          
-  96          void Reset_Sources_Init()
-  97          {
-  98   1          WDTCN     = 0xDE;
-  99   1          WDTCN     = 0xAD;    //禁止看门狗
+  55   1          P2MDOUT   = 0x00;   // P2为开漏输出  
+  56   1          P3MDOUT   = 0x00;   // P3为开漏输出
+  57   1          // P0.0  -  TX0 (UART0), Open-Drain, Digital
+  58   1          // P0.1  -  RX0 (UART0), Open-Drain, Digital
+  59   1          // P0.2  -  SDA (SMBus), Open-Drain, Digital
+  60   1          // P0.3  -  SCL (SMBus), Open-Drain, Digital
+  61   1          // P0.4  -  TX1 (UART1), Open-Drain, Digital
+  62   1          // P0.5  -  RX1 (UART1), Open-Drain, Digital
+  63   1          // P0.6  -  CEX0 (PCA),  Open-Drain, Digital
+  64   1          // P0.7  -  CEX1 (PCA),  Open-Drain, Digital
+  65   1      
+  66   1          // P1.0  -  CEX2 (PCA),  Open-Drain, Digital
+  67   1          // P1.1  -  T2EX (Tmr2), Open-Drain, Digital
+  68   1          XBR0      = 0x1D;
+  69   1          XBR1      = 0x40;
+  70   1          XBR2      = 0x44;
+  71   1      
+  72   1          P74OUT    = 0x00; //P4/P5/P6为数字输入方式
+  73   1          P4        = 0xff;
+  74   1          P5        = 0xff;
+  75   1          P6        = 0xff;
+  76   1          P7        = 0xff;
+  77   1        
+  78   1          P1   = 0x00;    //  初始化控制端口
+  79   1          P2   = 0x0F;    // CLAMP=0  CJDQ=1 CWGZ=1 FSFMQ=1 CBJ=1 
+  80   1          P3   = 0xF0;    // CA/CB=0 PULSE=0  CCDFD=0     CNL=1 CYR_A/CYR_B=1 2302HJ=1
+  81   1      
+  82   1      }
+  83          
+  84          //22.1184M
+  85          void Oscillator_Init()
+  86          {
+  87   1          int i = 0;
+  88   1          OSCXCN    = 0x67;            //选用外部晶体振荡器 频率大于6.7M
+  89   1          for (i = 0; i < 3000; i++);  // Wait 1ms for initialization
+  90   1          while ((OSCXCN & 0x80) == 0);//XTLVLD 等待晶体振荡器有效标志位 置位ckcon
+  91   1          OSCICN    = 0x88;            //允许检测时钟丢失 选择外部晶振 
+  92   1      }
+  93          
+  94          void Timer0Init( void )
+  95          {
+  96   1        TMOD   |= 0x01; //16位定时模式                  
+  97   1        TL0 = (65536-92)%256;     //系统时钟12分频 作为定时器2时钟源             
+  98   1        TH0 = (65536-92)/256;     //精度可以满足   此定时为50us，准确数为49.945us   精度1%    
+  99   1        ET0=1;
  100   1      }
  101          
- 102          void Port_IO_Init()
- 103          {
- 104   1          P1MDOUT   = 0x00;   // P1为开漏输出
- 105   1          P2MDOUT   = 0x00;   // P2为开漏输出  
- 106   1          P3MDOUT   = 0x00;   // P3为开漏输出
- 107   1          // P0.0  -  TX0 (UART0), Open-Drain, Digital
- 108   1          // P0.1  -  RX0 (UART0), Open-Drain, Digital
- 109   1          // P0.2  -  SDA (SMBus), Open-Drain, Digital
- 110   1          // P0.3  -  SCL (SMBus), Open-Drain, Digital
- 111   1          // P0.4  -  TX1 (UART1), Open-Drain, Digital
- 112   1          // P0.5  -  RX1 (UART1), Open-Drain, Digital
- 113   1          // P0.6  -  CEX0 (PCA),  Open-Drain, Digital
- 114   1          // P0.7  -  CEX1 (PCA),  Open-Drain, Digital
- 115   1      
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 3   
+ 102          void Timer3Init( void )
+ 103          { 
+ 104   1          TMR3CN    = 0x04;                   //定时器3启动
+ 105   1          TMR3RLL   = (65536-18400)%256;      //系统时钟12分频 作为定时器3时钟源
+ 106   1          TMR3RLH   = (65536-18400)/256;      //定时10ms
+ 107   1          EIE2     |= 0x01;                   //允许定时器3中断
+ 108   1      }
+ 109          
+ 110           /*  //初始化中断优先级、使能标志
+ 111          void fnInterruptTimer ( void )
+ 112          {
+ 113            
+ 114                //IP=0x02;
+ 115          }   */
+ 116          
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 3   
 
- 116   1          // P1.0  -  CEX2 (PCA),  Open-Drain, Digital
- 117   1          // P1.1  -  T2EX (Tmr2), Open-Drain, Digital
- 118   1          XBR0      = 0x1D;
- 119   1          XBR1      = 0x40;
- 120   1          XBR2      = 0x44;
- 121   1      
- 122   1          P74OUT    = 0x00; //P4/P5/P6为数字输入方式
- 123   1          P4        = 0xff;
- 124   1          P5        = 0xff;
- 125   1          P6        = 0xff;
- 126   1          P7        = 0xff;
- 127   1        
- 128   1          P1   = 0x00;    //  初始化控制端口
- 129   1          P2   = 0x0F;    // CLAMP=0  CJDQ=1 CWGZ=1 FSFMQ=1 CBJ=1 
- 130   1          P3   = 0xF0;    // CA/CB=0 PULSE=0  CCDFD=0     CNL=1 CYR_A/CYR_B=1 2302HJ=1
- 131   1      
- 132   1      }
- 133          
- 134          //22.1184M
- 135          void Oscillator_Init()
- 136          {
- 137   1          int i = 0;
- 138   1          OSCXCN    = 0x67;            //选用外部晶体振荡器 频率大于6.7M
- 139   1          for (i = 0; i < 3000; i++);  // Wait 1ms for initialization
- 140   1          while ((OSCXCN & 0x80) == 0);//XTLVLD 等待晶体振荡器有效标志位 置位ckcon
- 141   1          OSCICN    = 0x88;            //允许检测时钟丢失 选择外部晶振 
- 142   1      }
- 143          
- 144          void Timer0Init( void )
- 145          {
- 146   1        TMOD   |= 0x01; //16位定时模式                  
- 147   1        TL0 = (65536-92)%256;     //系统时钟12分频 作为定时器2时钟源             
- 148   1        TH0 = (65536-92)/256;     //精度可以满足   此定时为50us，准确数为49.945us   精度1%    
- 149   1        ET0=1;
- 150   1      }
- 151          
- 152          void Timer3Init( void )
- 153          { 
- 154   1          TMR3CN    = 0x04;                   //定时器3启动
- 155   1          TMR3RLL   = (65536-18400)%256;      //系统时钟12分频 作为定时器3时钟源
- 156   1          TMR3RLH   = (65536-18400)/256;      //定时10ms
- 157   1          EIE2     |= 0x01;                   //允许定时器3中断
- 158   1      }
- 159          
- 160           /*  //初始化中断优先级、使能标志
- 161          void fnInterruptTimer ( void )
- 162          {
- 163            
- 164                //IP=0x02;
- 165          }   */
- 166          
- 167          
- 168          /*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
- 169          void Safe_Read_VP_Params(void)
- 170          {
- 171   1          read_data(0xa0, Addr_VP_Energy, qushuzu, 1); VP_Energy = ((uint)qushuzu[0])<<8; 
- 172   1          read_data(0xa0, Addr_VP_Energy+1, qushuzu, 1); VP_Energy += qushuzu[0];
- 173   1          
- 174   1          read_data(0xa0, Addr_VP_PulseW, qushuzu, 1); VP_PulseW = ((uint)qushuzu[0])<<8; 
- 175   1          read_data(0xa0, Addr_VP_PulseW+1, qushuzu, 1); VP_PulseW += qushuzu[0];
- 176   1          
- 177   1          read_data(0xa0, Addr_VP_K, qushuzu, 1); VP_K = ((uint)qushuzu[0])<<8; 
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 4   
+ 117          
+ 118          /*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
+ 119          void Safe_Read_VP_Params(void)
+ 120          {
+ 121   1          read_data(0xa0, Addr_VP_Energy, qushuzu, 1); VP_Energy = ((uint)qushuzu[0])<<8; 
+ 122   1          read_data(0xa0, Addr_VP_Energy+1, qushuzu, 1); VP_Energy += qushuzu[0];
+ 123   1          
+ 124   1          read_data(0xa0, Addr_VP_PulseW, qushuzu, 1); VP_PulseW = ((uint)qushuzu[0])<<8; 
+ 125   1          read_data(0xa0, Addr_VP_PulseW+1, qushuzu, 1); VP_PulseW += qushuzu[0];
+ 126   1          
+ 127   1          read_data(0xa0, Addr_VP_K, qushuzu, 1); VP_K = ((uint)qushuzu[0])<<8; 
+ 128   1          read_data(0xa0, Addr_VP_K+1, qushuzu, 1); VP_K += qushuzu[0];
+ 129   1          
+ 130   1          read_data(0xa0, Addr_VP_B, qushuzu, 1); VP_B = ((uint)qushuzu[0])<<8; 
+ 131   1          read_data(0xa0, Addr_VP_B+1, qushuzu, 1); VP_B += qushuzu[0];
+ 132   1          
+ 133   1          read_data(0xa0, Addr_VP_Base, qushuzu, 1); VP_Base = ((uint)qushuzu[0])<<8; 
+ 134   1          read_data(0xa0, Addr_VP_Base+1, qushuzu, 1); VP_Base += qushuzu[0];
+ 135   1      
+ 136   1          ValidateVPParams();
+ 137   1          VP_Volt = CalcVPVoltage();
+ 138   1      
+ 139   1          // 防错保护：如果 EEPROM 是全新的，读出 0xFF，赋默认值
+ 140   1        /*
+ 141   1          if (VP_Energy > 100) VP_Energy = 10;
+ 142   1          if (VP_PulseW > 2000) VP_PulseW = 200;
+ 143   1          if (VP_K > 2000) VP_K = 300;
+ 144   1          if (VP_B > 800) VP_B = 400;
+ 145   1          if (VP_Base > 500) VP_Base = 0;*/
+ 146   1      }
+ 147          /*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
+ 148          void Initialize_5Parameter ( void )
+ 149          {
+ 150   1        uchar temp;
+ 151   1      
+ 152   1        /*读取频率*/
+ 153   1        read_data(0xa0,AddressFreq_left,qushuzu,1);
+ 154   1        Delay( 1000 );
+ 155   1        temp = qushuzu[0];
+ 156   1        if((temp>=minFreq)&&(temp<=maxFreq))
+ 157   1        {
+ 158   2          SetFrequency = temp;
+ 159   2          SetFrequency_only = temp;
+ 160   2        }
+ 161   1        else
+ 162   1        {
+ 163   2          SetFrequency = LimitFrequency;
+ 164   2          SetFrequency_only = LimitFrequency;
+ 165   2        }
+ 166   1        SetFrequency_last=5;
+ 167   1        
+ 168   1        read_data(0xa0,AddressFreq_left_double,qushuzu,1);
+ 169   1        Delay( 1000 );
+ 170   1        temp = qushuzu[0];
+ 171   1        if((temp>=3)&&(temp<=30))
+ 172   1        {
+ 173   2          SetFrequency_double = temp;
+ 174   2        }
+ 175   1        else
+ 176   1        {
+ 177   2          SetFrequency_double = 3;
+ 178   2        }
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 4   
 
- 178   1          read_data(0xa0, Addr_VP_K+1, qushuzu, 1); VP_K += qushuzu[0];
- 179   1          
- 180   1          read_data(0xa0, Addr_VP_B, qushuzu, 1); VP_B = ((uint)qushuzu[0])<<8; 
- 181   1          read_data(0xa0, Addr_VP_B+1, qushuzu, 1); VP_B += qushuzu[0];
- 182   1          
- 183   1          read_data(0xa0, Addr_VP_Base, qushuzu, 1); VP_Base = ((uint)qushuzu[0])<<8; 
- 184   1          read_data(0xa0, Addr_VP_Base+1, qushuzu, 1); VP_Base += qushuzu[0];
- 185   1      
- 186   1          ValidateVPParams();
- 187   1          VP_Volt = CalcVPVoltage();
- 188   1      
- 189   1          // 防错保护：如果 EEPROM 是全新的，读出 0xFF，赋默认值
- 190   1        /*
- 191   1          if (VP_Energy > 100) VP_Energy = 10;
- 192   1          if (VP_PulseW > 2000) VP_PulseW = 200;
- 193   1          if (VP_K > 2000) VP_K = 300;
- 194   1          if (VP_B > 800) VP_B = 400;
- 195   1          if (VP_Base > 500) VP_Base = 0;*/
- 196   1      }
- 197          /*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
- 198          void Initialize_5Parameter ( void )
- 199          {
- 200   1        uchar temp;
- 201   1      
- 202   1        /*读取频率*/
- 203   1        read_data(0xa0,AddressFreq_left,qushuzu,1);
- 204   1        Delay( 1000 );
- 205   1        temp = qushuzu[0];
- 206   1        if((temp>=minFreq)&&(temp<=maxFreq))
- 207   1        {
- 208   2          SetFrequency = temp;
- 209   2          SetFrequency_only = temp;
- 210   2        }
- 211   1        else
- 212   1        {
- 213   2          SetFrequency = LimitFrequency;
- 214   2          SetFrequency_only = LimitFrequency;
- 215   2        }
- 216   1        SetFrequency_last=5;
- 217   1        
- 218   1        read_data(0xa0,AddressFreq_left_double,qushuzu,1);
- 219   1        Delay( 1000 );
- 220   1        temp = qushuzu[0];
- 221   1        if((temp>=3)&&(temp<=30))
- 222   1        {
- 223   2          SetFrequency_double = temp;
+ 179   1      
+ 180   1        /*读取能量*/
+ 181   1        read_data(0xa0,AddressEner_left,qushuzu,1);
+ 182   1        Delay( 1000 );
+ 183   1        temp = qushuzu[0];
+ 184   1        CalMaxEner_Ho();
+ 185   1        if ( temp>maxLimitSetEnergy_Ho)
+ 186   1        {
+ 187   2          SetEnergy_left = minEner;
+ 188   2          SetEnergy_left_only = minEner;
+ 189   2        }
+ 190   1        else
+ 191   1        {
+ 192   2          if((temp>=minEner)&&(temp<=maxEner))
+ 193   2          {
+ 194   3                /*此处未限制能量*/
+ 195   3               SetEnergy_left = temp;
+ 196   3            SetEnergy_left_only = temp;
+ 197   3          }
+ 198   2          else
+ 199   2          {
+ 200   3            SetEnergy_left = minEner;
+ 201   3            SetEnergy_left_only = minEner;
+ 202   3          }
+ 203   2        }
+ 204   1      
+ 205   1        read_data(0xa0,AddressEner_left_double,qushuzu,1);
+ 206   1        Delay( 1000 );
+ 207   1        temp = qushuzu[0];
+ 208   1        CalMaxEner_Ho();
+ 209   1        if ( temp>maxLimitSetEnergy_Ho)
+ 210   1        {
+ 211   2          SetEnergy_left_double = minEner;
+ 212   2        }
+ 213   1        else
+ 214   1        {
+ 215   2          if((temp>=minEner)&&(temp<=maxEner))
+ 216   2          {
+ 217   3      
+ 218   3            SetEnergy_left_double = temp;
+ 219   3          }
+ 220   2          else
+ 221   2          {
+ 222   3            SetEnergy_left_double = minEner;
+ 223   3          }
  224   2        }
- 225   1        else
- 226   1        {
- 227   2          SetFrequency_double = 3;
- 228   2        }
- 229   1      
- 230   1        /*读取能量*/
- 231   1        read_data(0xa0,AddressEner_left,qushuzu,1);
- 232   1        Delay( 1000 );
- 233   1        temp = qushuzu[0];
- 234   1        CalMaxEner_Ho();
- 235   1        if ( temp>maxLimitSetEnergy_Ho)
+ 225   1        
+ 226   1        read_data(0xa0,AddressEner_right,qushuzu,1);
+ 227   1        Delay( 1000 );
+ 228   1        temp = qushuzu[0];
+ 229   1        CalMaxEner_Ho();
+ 230   1        if ( temp>maxLimitSetEnergy_Ho)
+ 231   1        {
+ 232   2          SetEnergy_right = minEner;
+ 233   2          SetEnergy_right_only = minEner;
+ 234   2        }
+ 235   1        else
  236   1        {
- 237   2          SetEnergy_left = minEner;
- 238   2          SetEnergy_left_only = minEner;
- 239   2        }
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 5   
+ 237   2          if((temp>=minEner)&&(temp<=maxEner))
+ 238   2          {
+ 239   3                /*此处未限制能量*/
+ 240   3               SetEnergy_right = temp;
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 5   
 
- 240   1        else
- 241   1        {
- 242   2          if((temp>=minEner)&&(temp<=maxEner))
- 243   2          {
- 244   3                /*此处未限制能量*/
- 245   3               SetEnergy_left = temp;
- 246   3            SetEnergy_left_only = temp;
+ 241   3            SetEnergy_right_only = temp;
+ 242   3          }
+ 243   2          else
+ 244   2          {
+ 245   3            SetEnergy_right = minEner;
+ 246   3            SetEnergy_right_only = minEner;
  247   3          }
- 248   2          else
- 249   2          {
- 250   3            SetEnergy_left = minEner;
- 251   3            SetEnergy_left_only = minEner;
- 252   3          }
- 253   2        }
- 254   1      
- 255   1        read_data(0xa0,AddressEner_left_double,qushuzu,1);
- 256   1        Delay( 1000 );
- 257   1        temp = qushuzu[0];
- 258   1        CalMaxEner_Ho();
- 259   1        if ( temp>maxLimitSetEnergy_Ho)
- 260   1        {
- 261   2          SetEnergy_left_double = minEner;
- 262   2        }
- 263   1        else
- 264   1        {
- 265   2          if((temp>=minEner)&&(temp<=maxEner))
+ 248   2        }
+ 249   1      
+ 250   1        read_data(0xa0,AddressEner_right_double,qushuzu,1);
+ 251   1        Delay( 1000 );
+ 252   1        temp = qushuzu[0];
+ 253   1        CalMaxEner_Ho();
+ 254   1        if ( temp>maxLimitSetEnergy_Ho)
+ 255   1        {
+ 256   2          SetEnergy_right_double = minEner;
+ 257   2        }
+ 258   1        else
+ 259   1        {
+ 260   2          if((temp>=minEner)&&(temp<=maxEner))
+ 261   2          {
+ 262   3      
+ 263   3            SetEnergy_right_double = temp;
+ 264   3          }
+ 265   2          else
  266   2          {
- 267   3      
- 268   3            SetEnergy_left_double = temp;
- 269   3          }
- 270   2          else
- 271   2          {
- 272   3            SetEnergy_left_double = minEner;
- 273   3          }
- 274   2        }
- 275   1        
- 276   1        read_data(0xa0,AddressEner_right,qushuzu,1);
- 277   1        Delay( 1000 );
- 278   1        temp = qushuzu[0];
- 279   1        CalMaxEner_Ho();
- 280   1        if ( temp>maxLimitSetEnergy_Ho)
- 281   1        {
- 282   2          SetEnergy_right = minEner;
- 283   2          SetEnergy_right_only = minEner;
- 284   2        }
- 285   1        else
- 286   1        {
- 287   2          if((temp>=minEner)&&(temp<=maxEner))
- 288   2          {
- 289   3                /*此处未限制能量*/
- 290   3               SetEnergy_right = temp;
- 291   3            SetEnergy_right_only = temp;
- 292   3          }
- 293   2          else
- 294   2          {
- 295   3            SetEnergy_right = minEner;
- 296   3            SetEnergy_right_only = minEner;
- 297   3          }
- 298   2        }
- 299   1      
- 300   1        read_data(0xa0,AddressEner_right_double,qushuzu,1);
- 301   1        Delay( 1000 );
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 6   
+ 267   3            SetEnergy_right_double = minEner;
+ 268   3          }
+ 269   2        }
+ 270   1      
+ 271   1      
+ 272   1          /*读取总脉冲，用户型*/
+ 273   1        TotalPulse_U = 0;
+ 274   1          read_data(0xa0,Address_TP_U_HH,qushuzu,1);
+ 275   1        Delay( 1000 );
+ 276   1        TotalPulse_U = (ulong)qushuzu[0]*16777216 + TotalPulse_U;//ys+
+ 277   1        read_data(0xa0,Address_TP_U_HH+1,qushuzu,1);
+ 278   1        Delay( 1000 );
+ 279   1        TotalPulse_U = (ulong)qushuzu[0]*65536 + TotalPulse_U;
+ 280   1        read_data(0xa0,Address_TP_U_HH+2,qushuzu,1);
+ 281   1        Delay( 1000 );
+ 282   1        TotalPulse_U = (ulong)qushuzu[0]*256 + TotalPulse_U;
+ 283   1        read_data(0xa0,Address_TP_U_HH+3,qushuzu,1);
+ 284   1        Delay( 1000 );
+ 285   1        TotalPulse_U = (ulong)qushuzu[0] + TotalPulse_U;
+ 286   1             if(TotalPulse_U>=TP_U_AutoClear)
+ 287   1        {
+ 288   2          TotalPulse_U=0;
+ 289   2        }
+ 290   1      
+ 291   1        /*读取总能量，用户型*/
+ 292   1        TotalJoule_U= 0;
+ 293   1         read_data(0xa0,Address_TJ_U_HH,qushuzu,1);
+ 294   1        Delay( 1000 );
+ 295   1        TotalJoule_U = (ulong)qushuzu[0]*16777216 + TotalJoule_U;//ys+
+ 296   1        read_data(0xa0,Address_TJ_U_HH+1,qushuzu,1);
+ 297   1        Delay( 1000 );
+ 298   1        TotalJoule_U = (ulong)qushuzu[0]*65536 + TotalJoule_U;
+ 299   1        read_data(0xa0,Address_TJ_U_HH+2,qushuzu,1);
+ 300   1        Delay( 1000 );
+ 301   1        TotalJoule_U = (ulong)qushuzu[0]*256 + TotalJoule_U;
+ 302   1        read_data(0xa0,Address_TJ_U_HH+3,qushuzu,1);
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 6   
 
- 302   1        temp = qushuzu[0];
- 303   1        CalMaxEner_Ho();
- 304   1        if ( temp>maxLimitSetEnergy_Ho)
- 305   1        {
- 306   2          SetEnergy_right_double = minEner;
- 307   2        }
- 308   1        else
- 309   1        {
- 310   2          if((temp>=minEner)&&(temp<=maxEner))
- 311   2          {
- 312   3      
- 313   3            SetEnergy_right_double = temp;
- 314   3          }
- 315   2          else
- 316   2          {
- 317   3            SetEnergy_right_double = minEner;
- 318   3          }
- 319   2        }
- 320   1      
+ 303   1        Delay( 1000 );
+ 304   1        TotalJoule_U = (ulong)qushuzu[0] + TotalJoule_U;
+ 305   1             if (TotalPulse_U==0)
+ 306   1        {
+ 307   2          TotalJoule_U=0;
+ 308   2        }
+ 309   1      
+ 310   1      
+ 311   1        //读取工作信息存储总数
+ 312   1        read_data(0xa0,Address_work_info_state_jishu,qushuzu,1);
+ 313   1        Delay( 1000 );
+ 314   1        work_info_jishu = qushuzu[0];
+ 315   1      
+ 316   1        //读取工作信息存储位置
+ 317   1        read_data(0xa0,Address_work_info_state_weizhi,qushuzu,1);
+ 318   1        Delay( 1000 );
+ 319   1        work_info_weizhishu = qushuzu[0];
+ 320   1        work_info_weizhi=Address_work_info_first+work_info_weizhishu*32;
  321   1      
- 322   1          /*读取总脉冲，用户型*/
- 323   1        TotalPulse_U = 0;
- 324   1          read_data(0xa0,Address_TP_U_HH,qushuzu,1);
- 325   1        Delay( 1000 );
- 326   1        TotalPulse_U = (ulong)qushuzu[0]*16777216 + TotalPulse_U;//ys+
- 327   1        read_data(0xa0,Address_TP_U_HH+1,qushuzu,1);
- 328   1        Delay( 1000 );
- 329   1        TotalPulse_U = (ulong)qushuzu[0]*65536 + TotalPulse_U;
- 330   1        read_data(0xa0,Address_TP_U_HH+2,qushuzu,1);
- 331   1        Delay( 1000 );
- 332   1        TotalPulse_U = (ulong)qushuzu[0]*256 + TotalPulse_U;
- 333   1        read_data(0xa0,Address_TP_U_HH+3,qushuzu,1);
- 334   1        Delay( 1000 );
- 335   1        TotalPulse_U = (ulong)qushuzu[0] + TotalPulse_U;
- 336   1             if(TotalPulse_U>=TP_U_AutoClear)
- 337   1        {
- 338   2          TotalPulse_U=0;
- 339   2        }
- 340   1      
- 341   1        /*读取总能量，用户型*/
- 342   1        TotalJoule_U= 0;
- 343   1         read_data(0xa0,Address_TJ_U_HH,qushuzu,1);
- 344   1        Delay( 1000 );
- 345   1        TotalJoule_U = (ulong)qushuzu[0]*16777216 + TotalJoule_U;//ys+
- 346   1        read_data(0xa0,Address_TJ_U_HH+1,qushuzu,1);
- 347   1        Delay( 1000 );
- 348   1        TotalJoule_U = (ulong)qushuzu[0]*65536 + TotalJoule_U;
- 349   1        read_data(0xa0,Address_TJ_U_HH+2,qushuzu,1);
- 350   1        Delay( 1000 );
- 351   1        TotalJoule_U = (ulong)qushuzu[0]*256 + TotalJoule_U;
- 352   1        read_data(0xa0,Address_TJ_U_HH+3,qushuzu,1);
- 353   1        Delay( 1000 );
- 354   1        TotalJoule_U = (ulong)qushuzu[0] + TotalJoule_U;
- 355   1             if (TotalPulse_U==0)
- 356   1        {
- 357   2          TotalJoule_U=0;
- 358   2        }
- 359   1      
- 360   1      
- 361   1        //读取工作信息存储总数
- 362   1        read_data(0xa0,Address_work_info_state_jishu,qushuzu,1);
- 363   1        Delay( 1000 );
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 7   
-
- 364   1        work_info_jishu = qushuzu[0];
- 365   1      
- 366   1        //读取工作信息存储位置
- 367   1        read_data(0xa0,Address_work_info_state_weizhi,qushuzu,1);
- 368   1        Delay( 1000 );
- 369   1        work_info_weizhishu = qushuzu[0];
- 370   1        work_info_weizhi=Address_work_info_first+work_info_weizhishu*32;
- 371   1      
- 372   1        //读取上一次工作信息
- 373   1        read_data(0xa0,work_info_weizhi,work_info_read,15);
- 374   1        Delay( 1000 );
- 375   1        if((work_info_read[6]|work_info_read[7]|work_info_read[8])!=0){  //上一次是否有激光工作，若有，上次信息有
+ 322   1        //读取上一次工作信息
+ 323   1        read_data(0xa0,work_info_weizhi,work_info_read,15);
+ 324   1        Delay( 1000 );
+ 325   1        if((work_info_read[6]|work_info_read[7]|work_info_read[8])!=0){  //上一次是否有激光工作，若有，上次信息有
              -效
- 376   2         if((work_info_read[9]|work_info_read[10]|work_info_read[11])!=0){
- 377   3           //位置数增加
- 378   3           work_info_weizhishu++;
- 379   3           if(work_info_weizhishu>=100){
- 380   4            work_info_weizhishu=0;
- 381   4           }
- 382   3           work_info_weizhi=Address_work_info_first+work_info_weizhishu*32;
- 383   3           saveshuzu[0]=work_info_weizhishu;
- 384   3           write_data(0xa0,Address_work_info_state_weizhi,saveshuzu,1);
- 385   3           Delay( 1000 );
- 386   3           
- 387   3           //记录总数加1
- 388   3           work_info_jishu++;
- 389   3           if(work_info_jishu>=100){
- 390   4            work_info_jishu=100;
- 391   4           }
- 392   3           saveshuzu[0]=work_info_jishu;
- 393   3           write_data(0xa0,Address_work_info_state_jishu,saveshuzu,1);
- 394   3           Delay( 1000 );
- 395   3          //将上次工作信息累加到 总脉冲 总能量
- 396   3          TotalPulse_U=TotalPulse_U+work_info_read[6]*65536+work_info_read[7]*256+work_info_read[8];
- 397   3          TotalJoule_U=TotalJoule_U+work_info_read[9]*65536+work_info_read[10]*256+work_info_read[11];
- 398   3      
- 399   3            work_info_write[0]=TotalPulse_U/16777216;
- 400   3          work_info_write[1]=TotalPulse_U%16777216/65536;
- 401   3          work_info_write[2]=TotalPulse_U%65536/256;                
- 402   3          work_info_write[3]=TotalPulse_U%256;
- 403   3      
- 404   3          work_info_write[4]=TotalJoule_U/16777216;
- 405   3          work_info_write[5]=TotalJoule_U%16777216/65536;               
- 406   3          work_info_write[6]=TotalJoule_U%65536/256;
- 407   3          work_info_write[7]=TotalJoule_U%256;
- 408   3          write_data(0xa0,Address_TP_U_HH,work_info_write,8);
- 409   3          Delay( 2000 );
- 410   3           }
- 411   2        }
- 412   1      
- 413   1        //读取本次开机时间且存入24c64
- 414   1        real_time_flag=0;
- 415   1        read_realtime();
- 416   1        while(!real_time_flag){
- 417   2      
- 418   2        }
- 419   1        if((rbuf[11]==0&&rbuf[12]==0)||rbuf[6]<0x19||rbuf[6]>0x50){    //若分针秒针同时为0 || 小于2019年 || 大于20
+ 326   2         if((work_info_read[9]|work_info_read[10]|work_info_read[11])!=0){
+ 327   3           //位置数增加
+ 328   3           work_info_weizhishu++;
+ 329   3           if(work_info_weizhishu>=100){
+ 330   4            work_info_weizhishu=0;
+ 331   4           }
+ 332   3           work_info_weizhi=Address_work_info_first+work_info_weizhishu*32;
+ 333   3           saveshuzu[0]=work_info_weizhishu;
+ 334   3           write_data(0xa0,Address_work_info_state_weizhi,saveshuzu,1);
+ 335   3           Delay( 1000 );
+ 336   3           
+ 337   3           //记录总数加1
+ 338   3           work_info_jishu++;
+ 339   3           if(work_info_jishu>=100){
+ 340   4            work_info_jishu=100;
+ 341   4           }
+ 342   3           saveshuzu[0]=work_info_jishu;
+ 343   3           write_data(0xa0,Address_work_info_state_jishu,saveshuzu,1);
+ 344   3           Delay( 1000 );
+ 345   3          //将上次工作信息累加到 总脉冲 总能量
+ 346   3          TotalPulse_U=TotalPulse_U+work_info_read[6]*65536+work_info_read[7]*256+work_info_read[8];
+ 347   3          TotalJoule_U=TotalJoule_U+work_info_read[9]*65536+work_info_read[10]*256+work_info_read[11];
+ 348   3      
+ 349   3            work_info_write[0]=TotalPulse_U/16777216;
+ 350   3          work_info_write[1]=TotalPulse_U%16777216/65536;
+ 351   3          work_info_write[2]=TotalPulse_U%65536/256;                
+ 352   3          work_info_write[3]=TotalPulse_U%256;
+ 353   3      
+ 354   3          work_info_write[4]=TotalJoule_U/16777216;
+ 355   3          work_info_write[5]=TotalJoule_U%16777216/65536;               
+ 356   3          work_info_write[6]=TotalJoule_U%65536/256;
+ 357   3          work_info_write[7]=TotalJoule_U%256;
+ 358   3          write_data(0xa0,Address_TP_U_HH,work_info_write,8);
+ 359   3          Delay( 2000 );
+ 360   3           }
+ 361   2        }
+ 362   1      
+ 363   1        //读取本次开机时间且存入24c64
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 7   
+
+ 364   1        real_time_flag=0;
+ 365   1        read_realtime();
+ 366   1        while(!real_time_flag){
+ 367   2      
+ 368   2        }
+ 369   1        if((rbuf[11]==0&&rbuf[12]==0)||rbuf[6]<0x19||rbuf[6]>0x50){    //若分针秒针同时为0 || 小于2019年 || 大于20
              -50年 重新读取时间
- 420   2           Delay_1s();
- 421   2           Delay_1s();
- 422   2           read_realtime();
- 423   2           while(!real_time_flag){
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 8   
+ 370   2           Delay_1s();
+ 371   2           Delay_1s();
+ 372   2           read_realtime();
+ 373   2           while(!real_time_flag){
+ 374   3      
+ 375   3          }
+ 376   2           if((rbuf[11]==0&&rbuf[12]==0)||rbuf[6]<0x19||rbuf[6]>0x50){
+ 377   3        //    LCD_jiaozhengtime();          //显示校正时间
+ 378   3      
+ 379   3           }
+ 380   2        }
+ 381   1      
+ 382   1        //将时间存入本次位置中，且将工作信息清零
+ 383   1        work_info_write[0]=rbuf[6];
+ 384   1        work_info_write[1]=rbuf[7];
+ 385   1        work_info_write[2]=rbuf[8];
+ 386   1        work_info_write[3]=rbuf[10];
+ 387   1        work_info_write[4]=rbuf[11];
+ 388   1        work_info_write[5]=rbuf[12];
+ 389   1        work_info_write[6]=0;
+ 390   1        work_info_write[7]=0;
+ 391   1        work_info_write[8]=0;
+ 392   1        work_info_write[9]=0;
+ 393   1        work_info_write[10]=0;
+ 394   1        work_info_write[11]=0;
+ 395   1        work_info_write[12]=0;
+ 396   1        work_info_write[13]=0;
+ 397   1        work_info_write[14]=0;
+ 398   1        write_data(0xa0,work_info_weizhi,work_info_write,15);
+ 399   1        Delay( 2000 );
+ 400   1      //  read_data(0xa0,work_info_weizhi,work_info_read,6);
+ 401   1      //  Delay( 1000 );
+ 402   1      
+ 403   1      }
+ 404          
+ 405          void Initialize_Other_Parameter ( void )
+ 406          {
+ 407   1        
+ 408   1        /*读取低频灯选标志*/
+ 409   1        read_data(0xa0,Address_ucChoiceABlight,qushuzu,1);
+ 410   1        Delay( 1000 );
+ 411   1        ucChoiceABlight = qushuzu[0];
+ 412   1      
+ 413   1        /*清除充电电压*/
+ 414   1        fnDischangVolt_OutPut_uiA( 0x0000 );
+ 415   1        fnDischangVolt_OutPut_uiB( 0x0000 );
+ 416   1      
+ 417   1      
+ 418   1        /*读取信号屏蔽字节*/
+ 419   1        read_data(0xa0,Address_ucMaskByte,qushuzu,1);
+ 420   1        Delay( 1000 );
+ 421   1        ucMaskByte = qushuzu[0];
+ 422   1      
+ 423   1        if (MB_SGX==Check_Disable)    //只能屏蔽光纤50次
+ 424   1        {
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 8   
 
- 424   3      
- 425   3          }
- 426   2           if((rbuf[11]==0&&rbuf[12]==0)||rbuf[6]<0x19||rbuf[6]>0x50){
- 427   3        //    LCD_jiaozhengtime();          //显示校正时间
- 428   3      
- 429   3           }
- 430   2        }
- 431   1      
- 432   1        //将时间存入本次位置中，且将工作信息清零
- 433   1        work_info_write[0]=rbuf[6];
- 434   1        work_info_write[1]=rbuf[7];
- 435   1        work_info_write[2]=rbuf[8];
- 436   1        work_info_write[3]=rbuf[10];
- 437   1        work_info_write[4]=rbuf[11];
- 438   1        work_info_write[5]=rbuf[12];
- 439   1        work_info_write[6]=0;
- 440   1        work_info_write[7]=0;
- 441   1        work_info_write[8]=0;
- 442   1        work_info_write[9]=0;
- 443   1        work_info_write[10]=0;
- 444   1        work_info_write[11]=0;
- 445   1        work_info_write[12]=0;
- 446   1        work_info_write[13]=0;
- 447   1        work_info_write[14]=0;
- 448   1        write_data(0xa0,work_info_weizhi,work_info_write,15);
- 449   1        Delay( 2000 );
- 450   1      //  read_data(0xa0,work_info_weizhi,work_info_read,6);
- 451   1      //  Delay( 1000 );
- 452   1      
- 453   1      }
- 454          
- 455          void Initialize_Other_Parameter ( void )
- 456          {
- 457   1        
- 458   1        /*读取低频灯选标志*/
- 459   1        read_data(0xa0,Address_ucChoiceABlight,qushuzu,1);
- 460   1        Delay( 1000 );
- 461   1        ucChoiceABlight = qushuzu[0];
- 462   1      
- 463   1        /*清除充电电压*/
- 464   1        fnDischangVolt_OutPut_uiA( 0x0000 );
- 465   1        fnDischangVolt_OutPut_uiB( 0x0000 );
- 466   1      
- 467   1      
- 468   1        /*读取信号屏蔽字节*/
- 469   1        read_data(0xa0,Address_ucMaskByte,qushuzu,1);
+ 425   2            //读取屏蔽光纤次数
+ 426   2            read_data(0xa0,Address_MB_SGX_jishu,qushuzu,1);
+ 427   2            Delay( 1000 );
+ 428   2            MB_SGX_jishu = qushuzu[0];
+ 429   2            if(MB_SGX_jishu==0xff){  //初始化若数据等于255，计数清零
+ 430   3              MB_SGX_jishu=0;
+ 431   3            }
+ 432   2            if(MB_SGX_jishu>250){   //大于250次禁用
+ 433   3              SysFault(95);
+ 434   3              while(1){
+ 435   4                    Alarm(sound3);
+ 436   4                    Delay_1s();
+ 437   4              }
+ 438   3            }else{
+ 439   3              MB_SGX_jishu++;
+ 440   3              saveshuzu[0]=MB_SGX_jishu;
+ 441   3              write_data(0xa0,Address_MB_SGX_jishu,saveshuzu,1);
+ 442   3              Delay( 1000 );
+ 443   3            }
+ 444   2            
+ 445   2        }
+ 446   1      
+ 447   1        /*读取显示能量反馈值、充电电压标志*/
+ 448   1        read_data(0xa0,Address_ShowFeedBackVoltage,qushuzu,1);
+ 449   1        Delay( 1000 );
+ 450   1        Flag_ShowFeedBack = (bit)qushuzu[0];
+ 451   1        
+ 452   1        
+ 453   1            //读取光纤最大寿命
+ 454   1        read_data(0xa0,Address_guangxian_shouming,qushuzu,1);
+ 455   1        Delay( 1000 );
+ 456   1        guangxian_shouming = qushuzu[0];
+ 457   1        if(guangxian_shouming>100||guangxian_shouming<10){
+ 458   2            guangxian_shouming=50;
+ 459   2            saveshuzu[0]=guangxian_shouming;
+ 460   2            write_data(0xa0,Address_guangxian_shouming,saveshuzu,1);
+ 461   2            Delay( 1000 );
+ 462   2        }
+ 463   1        
+ 464   1          //读取保养计数
+ 465   1        read_data(0xa0,Address_baoyang_jishu,qushuzu,1);
+ 466   1        Delay( 1000 );
+ 467   1        baoyang_jishu = qushuzu[0];
+ 468   1        baoyang_jishu = baoyang_jishu<<8;
+ 469   1        read_data(0xa0,Address_baoyang_jishu+1,qushuzu,1);
  470   1        Delay( 1000 );
- 471   1        ucMaskByte = qushuzu[0];
- 472   1      
- 473   1        if (MB_SGX==Check_Disable)    //只能屏蔽光纤50次
- 474   1        {
- 475   2            //读取屏蔽光纤次数
- 476   2            read_data(0xa0,Address_MB_SGX_jishu,qushuzu,1);
- 477   2            Delay( 1000 );
- 478   2            MB_SGX_jishu = qushuzu[0];
- 479   2            if(MB_SGX_jishu==0xff){  //初始化若数据等于255，计数清零
- 480   3              MB_SGX_jishu=0;
- 481   3            }
- 482   2            if(MB_SGX_jishu>250){   //大于250次禁用
- 483   3              SysFault(95);
- 484   3              while(1){
- 485   4                    Alarm(sound3);
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 9   
+ 471   1        baoyang_jishu += qushuzu[0];
+ 472   1        //读取保养参考
+ 473   1        read_data(0xa0,Address_baoyang_cankao,qushuzu,1);
+ 474   1        Delay( 1000 );
+ 475   1        baoyang_cankao = qushuzu[0];
+ 476   1        baoyang_cankao = baoyang_cankao<<8;
+ 477   1        read_data(0xa0,Address_baoyang_cankao+1,qushuzu,1);
+ 478   1        Delay( 1000 );
+ 479   1        baoyang_cankao += qushuzu[0]; 
+ 480   1        if(baoyang_jishu>=baoyang_cankao){
+ 481   2            
+ 482   2          while(1)
+ 483   2          {
+ 484   3              BY_tishi(); 
+ 485   3              if (rinterrupt==rinterrupt_Yes)
+ 486   3              {  
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 9   
 
- 486   4                    Delay_1s();
- 487   4              }
- 488   3            }else{
- 489   3              MB_SGX_jishu++;
- 490   3              saveshuzu[0]=MB_SGX_jishu;
- 491   3              write_data(0xa0,Address_MB_SGX_jishu,saveshuzu,1);
- 492   3              Delay( 1000 );
- 493   3            }
- 494   2            
- 495   2        }
- 496   1      
- 497   1        /*读取显示能量反馈值、充电电压标志*/
- 498   1        read_data(0xa0,Address_ShowFeedBackVoltage,qushuzu,1);
- 499   1        Delay( 1000 );
- 500   1        Flag_ShowFeedBack = (bit)qushuzu[0];
- 501   1        
- 502   1        
- 503   1            //读取光纤最大寿命
- 504   1        read_data(0xa0,Address_guangxian_shouming,qushuzu,1);
- 505   1        Delay( 1000 );
- 506   1        guangxian_shouming = qushuzu[0];
- 507   1        if(guangxian_shouming>100||guangxian_shouming<10){
- 508   2            guangxian_shouming=50;
- 509   2            saveshuzu[0]=guangxian_shouming;
- 510   2            write_data(0xa0,Address_guangxian_shouming,saveshuzu,1);
- 511   2            Delay( 1000 );
- 512   2        }
- 513   1        
- 514   1          //读取保养计数
- 515   1        read_data(0xa0,Address_baoyang_jishu,qushuzu,1);
- 516   1        Delay( 1000 );
- 517   1        baoyang_jishu = qushuzu[0];
- 518   1        baoyang_jishu = baoyang_jishu<<8;
- 519   1        read_data(0xa0,Address_baoyang_jishu+1,qushuzu,1);
- 520   1        Delay( 1000 );
- 521   1        baoyang_jishu += qushuzu[0];
- 522   1        //读取保养参考
- 523   1        read_data(0xa0,Address_baoyang_cankao,qushuzu,1);
- 524   1        Delay( 1000 );
- 525   1        baoyang_cankao = qushuzu[0];
- 526   1        baoyang_cankao = baoyang_cankao<<8;
- 527   1        read_data(0xa0,Address_baoyang_cankao+1,qushuzu,1);
- 528   1        Delay( 1000 );
- 529   1        baoyang_cankao += qushuzu[0]; 
- 530   1        if(baoyang_jishu>=baoyang_cankao){
- 531   2            
- 532   2          while(1)
- 533   2          {
- 534   3              BY_tishi(); 
- 535   3              if (rinterrupt==rinterrupt_Yes)
- 536   3              {  
- 537   4                  rinterrupt = rinterrupt_No;
- 538   4                  switch ( rbuf[8] )
- 539   4                  {
- 540   5                        case 0x0c://待机
- 541   5                        {
- 542   6                          
- 543   6                          goto check2;
- 544   6                        }
- 545   5                        break;
- 546   5                        default:
- 547   5                        break;
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 10  
+ 487   4                  rinterrupt = rinterrupt_No;
+ 488   4                  switch ( rbuf[8] )
+ 489   4                  {
+ 490   5                        case 0x0c://待机
+ 491   5                        {
+ 492   6                          
+ 493   6                          goto check2;
+ 494   6                        }
+ 495   5                        break;
+ 496   5                        default:
+ 497   5                        break;
+ 498   5                  }
+ 499   4              }
+ 500   3          }
+ 501   2                
+ 502   2          check2: LCDzhiliaojizijian();
+ 503   2              
+ 504   2        }
+ 505   1        
+ 506   1        return;
+ 507   1      }
+ 508          
+ 509          void fnSelectTimer2_Fun2_first (void)
+ 510          {
+ 511   1          biTestDianji = TestDianji;
+ 512   1          biChoiceT2Fun = T2Fun2;
+ 513   1          uiT2OverFlows = 0x00;
+ 514   1          T2CON = 0x09;//t1做uart波特率发生器，捕捉模式，t2ex有效
+ 515   1          ET2 = 1;
+ 516   1          TR2 = 1;
+ 517   1          return;
+ 518   1      }
+ 519                 
+ 520          
+ 521          void fnYuRan_On (void)
+ 522          {
+ 523   1        uchar i;
+ 524   1        CYR_A=YR_Open;                //第一次预燃
+ 525   1           CYR_B=YR_Open;//执行预燃命令
+ 526   1        Delay_1s();            
+ 527   1        Delay_1s();
+ 528   1        if (MB_SYR_AB==Check_Enable)
+ 529   1        {       
+ 530   2            for (i=0;i<50;i++)
+ 531   2            {
+ 532   3                //读取状态信号
+ 533   3                Delay(10);
+ 534   3                Delay(10);
+ 535   3                Delay(10);
+ 536   3                Delay(10);
+ 537   3                
+ 538   3                P6status=P6;
+ 539   3                if (SYR_A==SYR_keep && SYR_B==SYR_keep)
+ 540   3                {
+ 541   4                    Delay(10);
+ 542   4                    P6status=P6;
+ 543   4                    if (SYR_A==SYR_keep && SYR_B==SYR_keep)
+ 544   4                    {
+ 545   5                        Delay(10);
+ 546   5                        P6status=P6;
+ 547   5                        if (SYR_A==SYR_keep && SYR_B==SYR_keep)
+ 548   5                        {
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 10  
 
- 548   5                  }
- 549   4              }
- 550   3          }
- 551   2                
- 552   2          check2: LCDzhiliaojizijian();
- 553   2              
- 554   2        }
- 555   1        
- 556   1        return;
- 557   1      }
- 558          
- 559          void fnSelectTimer2_Fun2_first (void)
- 560          {
- 561   1          biTestDianji = TestDianji;
- 562   1          biChoiceT2Fun = T2Fun2;
- 563   1          uiT2OverFlows = 0x00;
- 564   1          T2CON = 0x09;//t1做uart波特率发生器，捕捉模式，t2ex有效
- 565   1          ET2 = 1;
- 566   1          TR2 = 1;
- 567   1          return;
- 568   1      }
- 569                 
- 570          
- 571          void fnYuRan_On (void)
- 572          {
- 573   1        uchar i;
- 574   1        CYR_A=YR_Open;                //第一次预燃
- 575   1           CYR_B=YR_Open;//执行预燃命令
- 576   1        Delay_1s();            
- 577   1        Delay_1s();
- 578   1        if (MB_SYR_AB==Check_Enable)
- 579   1        {       
- 580   2            for (i=0;i<50;i++)
- 581   2            {
- 582   3                //读取状态信号
+ 549   6                            //Alarm(sound2);
+ 550   6                            return;
+ 551   6                        }
+ 552   5                    }
+ 553   4                }
+ 554   3            }
+ 555   2            
+ 556   2            if ( SYR_A==SYR_cancel && SYR_B==SYR_cancel )    //第二次预燃
+ 557   2            {
+ 558   3                CYR_A=YR_Close;
+ 559   3                CYR_B=YR_Close;//撤销预燃命令
+ 560   3                Delay (50000);
+ 561   3                CYR_A=YR_Open;
+ 562   3                CYR_B=YR_Open;//执行预燃命令
+ 563   3            }
+ 564   2            else if (SYR_A==SYR_cancel )
+ 565   2            {
+ 566   3                CYR_A=YR_Close;
+ 567   3                Delay (50000);
+ 568   3                CYR_A=YR_Open;
+ 569   3            }
+ 570   2            else if (SYR_B==SYR_cancel )
+ 571   2            {
+ 572   3                CYR_B=YR_Close;//撤销预燃命令
+ 573   3                Delay (50000);
+ 574   3                CYR_B=YR_Open;//执行预燃命令
+ 575   3            }
+ 576   2            
+ 577   2            Delay_1s();
+ 578   2            Delay_1s();
+ 579   2            for (i=0;i<50;i++)
+ 580   2            {
+ 581   3                //读取状态信号
+ 582   3                Delay(10);
  583   3                Delay(10);
  584   3                Delay(10);
  585   3                Delay(10);
- 586   3                Delay(10);
- 587   3                
- 588   3                P6status=P6;
- 589   3                if (SYR_A==SYR_keep && SYR_B==SYR_keep)
- 590   3                {
- 591   4                    Delay(10);
+ 586   3                
+ 587   3                P6status=P6;
+ 588   3                if (SYR_A==SYR_keep && SYR_B==SYR_keep)
+ 589   3                {
+ 590   4                    Delay(10);
+ 591   4                    
  592   4                    P6status=P6;
  593   4                    if (SYR_A==SYR_keep && SYR_B==SYR_keep)
  594   4                    {
  595   5                        Delay(10);
- 596   5                        P6status=P6;
- 597   5                        if (SYR_A==SYR_keep && SYR_B==SYR_keep)
- 598   5                        {
- 599   6                            //Alarm(sound2);
- 600   6                            return;
- 601   6                        }
- 602   5                    }
- 603   4                }
- 604   3            }
- 605   2            
- 606   2            if ( SYR_A==SYR_cancel && SYR_B==SYR_cancel )    //第二次预燃
- 607   2            {
- 608   3                CYR_A=YR_Close;
- 609   3                CYR_B=YR_Close;//撤销预燃命令
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 11  
+ 596   5                        
+ 597   5                        P6status=P6;
+ 598   5                        if (SYR_A==SYR_keep && SYR_B==SYR_keep)
+ 599   5                        {
+ 600   6                            //Alarm(sound2);
+ 601   6                            return;
+ 602   6                        }
+ 603   5                    }   
+ 604   4                }
+ 605   3            }
+ 606   2            
+ 607   2            
+ 608   2            if ( SYR_A==SYR_cancel && SYR_B==SYR_cancel )    //第三次预燃
+ 609   2            {
+ 610   3                CYR_A=YR_Close;
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 11  
 
- 610   3                Delay (50000);
- 611   3                CYR_A=YR_Open;
- 612   3                CYR_B=YR_Open;//执行预燃命令
- 613   3            }
- 614   2            else if (SYR_A==SYR_cancel )
- 615   2            {
- 616   3                CYR_A=YR_Close;
- 617   3                Delay (50000);
- 618   3                CYR_A=YR_Open;
- 619   3            }
- 620   2            else if (SYR_B==SYR_cancel )
- 621   2            {
- 622   3                CYR_B=YR_Close;//撤销预燃命令
- 623   3                Delay (50000);
- 624   3                CYR_B=YR_Open;//执行预燃命令
- 625   3            }
- 626   2            
- 627   2            Delay_1s();
- 628   2            Delay_1s();
- 629   2            for (i=0;i<50;i++)
- 630   2            {
- 631   3                //读取状态信号
- 632   3                Delay(10);
- 633   3                Delay(10);
+ 611   3                CYR_B=YR_Close;//撤销预燃命令
+ 612   3                Delay (50000);
+ 613   3                CYR_A=YR_Open;
+ 614   3                CYR_B=YR_Open;//执行预燃命令
+ 615   3            }
+ 616   2            else if (SYR_A==SYR_cancel )
+ 617   2            {
+ 618   3                CYR_A=YR_Close;
+ 619   3                Delay (50000);
+ 620   3                CYR_A=YR_Open;
+ 621   3            }
+ 622   2            else if (SYR_B==SYR_cancel )
+ 623   2            {
+ 624   3                CYR_B=YR_Close;//撤销预燃命令
+ 625   3                Delay (50000);
+ 626   3                CYR_B=YR_Open;//执行预燃命令
+ 627   3            }
+ 628   2            
+ 629   2            Delay_1s();
+ 630   2            Delay_1s();
+ 631   2            for (i=0;i<50;i++)
+ 632   2            {
+ 633   3                //读取状态信号
  634   3                Delay(10);
  635   3                Delay(10);
- 636   3                
- 637   3                P6status=P6;
- 638   3                if (SYR_A==SYR_keep && SYR_B==SYR_keep)
- 639   3                {
- 640   4                    Delay(10);
- 641   4                    
- 642   4                    P6status=P6;
- 643   4                    if (SYR_A==SYR_keep && SYR_B==SYR_keep)
- 644   4                    {
- 645   5                        Delay(10);
- 646   5                        
- 647   5                        P6status=P6;
- 648   5                        if (SYR_A==SYR_keep && SYR_B==SYR_keep)
- 649   5                        {
- 650   6                            //Alarm(sound2);
- 651   6                            return;
- 652   6                        }
- 653   5                    }   
- 654   4                }
- 655   3            }
- 656   2            
- 657   2            
- 658   2            if ( SYR_A==SYR_cancel && SYR_B==SYR_cancel )    //第三次预燃
- 659   2            {
- 660   3                CYR_A=YR_Close;
- 661   3                CYR_B=YR_Close;//撤销预燃命令
- 662   3                Delay (50000);
- 663   3                CYR_A=YR_Open;
- 664   3                CYR_B=YR_Open;//执行预燃命令
- 665   3            }
- 666   2            else if (SYR_A==SYR_cancel )
- 667   2            {
- 668   3                CYR_A=YR_Close;
- 669   3                Delay (50000);
- 670   3                CYR_A=YR_Open;
- 671   3            }
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 12  
+ 636   3                Delay(10);
+ 637   3                Delay(10);
+ 638   3      
+ 639   3                P6status=P6;
+ 640   3                if (SYR_A==SYR_keep && SYR_B==SYR_keep)
+ 641   3                {
+ 642   4                    Delay(10);
+ 643   4                    
+ 644   4                    P6status=P6;
+ 645   4                    if (SYR_A==SYR_keep && SYR_B==SYR_keep)
+ 646   4                    {
+ 647   5                        Delay(10);
+ 648   5                        
+ 649   5                        P6status=P6;
+ 650   5                        if (SYR_A==SYR_keep && SYR_B==SYR_keep)
+ 651   5                        {
+ 652   6                            //Alarm(sound2);
+ 653   6                            return;
+ 654   6                        }
+ 655   5                    }
+ 656   4                }   
+ 657   3            }                
+ 658   2            
+ 659   2            Delay_1s();
+ 660   2            P6status = P6;
+ 661   2            if(SYR_A==SYR_cancel || SYR_B==SYR_cancel)
+ 662   2            {   
+ 663   3                Delay_1s();
+ 664   3                P6status=P6;
+ 665   3                if(SYR_A==SYR_cancel || SYR_B==SYR_cancel){
+ 666   4                    
+ 667   4                    if ( SYR_A==SYR_cancel && SYR_B==SYR_cancel )
+ 668   4                    {
+ 669   5                      SysFault(33);
+ 670   5                    }
+ 671   4                    else if (SYR_A==SYR_cancel )
+ 672   4                    {
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 12  
 
- 672   2            else if (SYR_B==SYR_cancel )
- 673   2            {
- 674   3                CYR_B=YR_Close;//撤销预燃命令
- 675   3                Delay (50000);
- 676   3                CYR_B=YR_Open;//执行预燃命令
- 677   3            }
- 678   2            
- 679   2            Delay_1s();
- 680   2            Delay_1s();
- 681   2            for (i=0;i<50;i++)
- 682   2            {
- 683   3                //读取状态信号
- 684   3                Delay(10);
- 685   3                Delay(10);
- 686   3                Delay(10);
- 687   3                Delay(10);
- 688   3      
- 689   3                P6status=P6;
- 690   3                if (SYR_A==SYR_keep && SYR_B==SYR_keep)
- 691   3                {
- 692   4                    Delay(10);
- 693   4                    
- 694   4                    P6status=P6;
- 695   4                    if (SYR_A==SYR_keep && SYR_B==SYR_keep)
- 696   4                    {
- 697   5                        Delay(10);
- 698   5                        
- 699   5                        P6status=P6;
- 700   5                        if (SYR_A==SYR_keep && SYR_B==SYR_keep)
- 701   5                        {
- 702   6                            //Alarm(sound2);
- 703   6                            return;
- 704   6                        }
- 705   5                    }
- 706   4                }   
- 707   3            }                
- 708   2            
- 709   2            Delay_1s();
- 710   2            P6status = P6;
- 711   2            if(SYR_A==SYR_cancel || SYR_B==SYR_cancel)
- 712   2            {   
- 713   3                Delay_1s();
- 714   3                P6status=P6;
- 715   3                if(SYR_A==SYR_cancel || SYR_B==SYR_cancel){
- 716   4                    
- 717   4                    if ( SYR_A==SYR_cancel && SYR_B==SYR_cancel )
- 718   4                    {
- 719   5                      SysFault(33);
- 720   5                    }
- 721   4                    else if (SYR_A==SYR_cancel )
- 722   4                    {
- 723   5                      SysFault(31);
- 724   5                    }
- 725   4                    else if (SYR_B==SYR_cancel )
- 726   4                    {
- 727   5                      SysFault(32);
- 728   5                    }
- 729   4                    
- 730   4                    halt();
- 731   4                    CJDQ = JDQ_Close; //压缩机断电
- 732   4                    while (1)
- 733   4                    {
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 13  
+ 673   5                      SysFault(31);
+ 674   5                    }
+ 675   4                    else if (SYR_B==SYR_cancel )
+ 676   4                    {
+ 677   5                      SysFault(32);
+ 678   5                    }
+ 679   4                    
+ 680   4                    halt();
+ 681   4                    CJDQ = JDQ_Close; //压缩机断电
+ 682   4                    while (1)
+ 683   4                    {
+ 684   5                      Alarm(sound3);
+ 685   5                      Delay_5s();
+ 686   5                    }
+ 687   4                
+ 688   4                }
+ 689   3            }
+ 690   2        }
+ 691   1      }
+ 692          
+ 693          
+ 694          
+ 695          void fnYuRan_Off (void)
+ 696          {
+ 697   1        uchar i;
+ 698   1        CYR_A = YR_Close;
+ 699   1        CYR_B = YR_Close;/*撤销预燃命令*/
+ 700   1        Delay_1s();
+ 701   1        if (MB_SYR_AB == Check_Enable)
+ 702   1        {
+ 703   2          
+ 704   2          for (i=0;i<100;i++)
+ 705   2          {
+ 706   3            /*读取状态信号*/
+ 707   3            P6status=P6;
+ 708   3            if ( SYR_A==SYR_cancel && SYR_B==SYR_cancel )
+ 709   3            {
+ 710   4              return;
+ 711   4            }
+ 712   3            Delay(10);
+ 713   3          }
+ 714   2          
+ 715   2          if ( SYR_A==SYR_keep && SYR_B==SYR_keep )
+ 716   2          {
+ 717   3            SysFault(36);
+ 718   3          }
+ 719   2          else if (SYR_A==SYR_keep )
+ 720   2          {
+ 721   3            SysFault(34);
+ 722   3          }
+ 723   2          else if (SYR_B==SYR_keep )
+ 724   2          {
+ 725   3            SysFault(35);
+ 726   3          }
+ 727   2          halt();
+ 728   2          CJDQ = JDQ_Close; //压缩机断电
+ 729   2          while (1)
+ 730   2          {
+ 731   3            Alarm(sound3);
+ 732   3            Delay_5s();
+ 733   3          }
+ 734   2        }
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 13  
 
- 734   5                      Alarm(sound3);
- 735   5                      Delay_5s();
- 736   5                    }
- 737   4                
- 738   4                }
- 739   3            }
- 740   2        }
- 741   1      }
- 742          
- 743          
- 744          
- 745          void fnYuRan_Off (void)
- 746          {
- 747   1        uchar i;
- 748   1        CYR_A = YR_Close;
- 749   1        CYR_B = YR_Close;/*撤销预燃命令*/
- 750   1        Delay_1s();
- 751   1        if (MB_SYR_AB == Check_Enable)
- 752   1        {
- 753   2          
- 754   2          for (i=0;i<100;i++)
- 755   2          {
- 756   3            /*读取状态信号*/
- 757   3            P6status=P6;
- 758   3            if ( SYR_A==SYR_cancel && SYR_B==SYR_cancel )
- 759   3            {
- 760   4              return;
- 761   4            }
- 762   3            Delay(10);
- 763   3          }
- 764   2          
- 765   2          if ( SYR_A==SYR_keep && SYR_B==SYR_keep )
- 766   2          {
- 767   3            SysFault(36);
- 768   3          }
- 769   2          else if (SYR_A==SYR_keep )
- 770   2          {
- 771   3            SysFault(34);
- 772   3          }
- 773   2          else if (SYR_B==SYR_keep )
- 774   2          {
- 775   3            SysFault(35);
- 776   3          }
- 777   2          halt();
- 778   2          CJDQ = JDQ_Close; //压缩机断电
- 779   2          while (1)
- 780   2          {
- 781   3            Alarm(sound3);
- 782   3            Delay_5s();
- 783   3          }
- 784   2        }
- 785   1      }
- 786          
- 787          void fnguangzha_on(void){
- 788   1        
- 789   1        CWGZ = GZ_Open;  
- 790   1        Delay_1s();
- 791   1        if (MB_SGZ_ABW == Check_Enable)
- 792   1        {
- 793   2          P6status=P6;
- 794   2          if (SWGZ0==SWGZ_close)
- 795   2          {
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 14  
+ 735   1      }
+ 736          
+ 737          void fnguangzha_on(void){
+ 738   1        
+ 739   1        CWGZ = GZ_Open;  
+ 740   1        Delay_1s();
+ 741   1        if (MB_SGZ_ABW == Check_Enable)
+ 742   1        {
+ 743   2          P6status=P6;
+ 744   2          if (SWGZ0==SWGZ_close)
+ 745   2          {
+ 746   3            Delay(10);
+ 747   3            P6status=P6;
+ 748   3            if (SWGZ0==SWGZ_close)
+ 749   3            {
+ 750   4              Delay(10);
+ 751   4              P6status=P6;
+ 752   4              if (SWGZ0==SWGZ_close)
+ 753   4              {
+ 754   5                halt();
+ 755   5                CJDQ = JDQ_Close; //压缩机断电
+ 756   5                SysFault(53);
+ 757   5                while (1)
+ 758   5                {
+ 759   6                  Alarm(sound3);
+ 760   6                  Delay_5s();
+ 761   6                }
+ 762   5              }
+ 763   4            }
+ 764   3          }     
+ 765   2        }
+ 766   1        
+ 767   1      }
+ 768          
+ 769          void fnguangzha_off(void){
+ 770   1        
+ 771   1        CWGZ=GZ_Close;  
+ 772   1        Delay_1s(); 
+ 773   1        if (MB_SGZ_ABW==Check_Enable)
+ 774   1        {
+ 775   2          
+ 776   2          
+ 777   2            P6status=P6;
+ 778   2          if (SWGZ0==SWGZ_open)
+ 779   2          {
+ 780   3            Delay(10);
+ 781   3            P6status=P6;
+ 782   3            if (SWGZ0==SWGZ_open)
+ 783   3            {
+ 784   4              Delay(10);
+ 785   4              P6status=P6;
+ 786   4              if (SWGZ0==SWGZ_open)
+ 787   4              {
+ 788   5                halt();
+ 789   5                CJDQ = JDQ_Close; //压缩机断电
+ 790   5                SysFault(53);
+ 791   5                while (1)
+ 792   5                {
+ 793   6                  Alarm(sound3);
+ 794   6                  Delay_5s();
+ 795   6                }
+ 796   5              }
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/26/2026 21:20:11 PAGE 14  
 
- 796   3            Delay(10);
- 797   3            P6status=P6;
- 798   3            if (SWGZ0==SWGZ_close)
- 799   3            {
- 800   4              Delay(10);
- 801   4              P6status=P6;
- 802   4              if (SWGZ0==SWGZ_close)
- 803   4              {
- 804   5                halt();
- 805   5                CJDQ = JDQ_Close; //压缩机断电
- 806   5                SysFault(53);
- 807   5                while (1)
- 808   5                {
- 809   6                  Alarm(sound3);
- 810   6                  Delay_5s();
- 811   6                }
- 812   5              }
- 813   4            }
- 814   3          }     
- 815   2        }
- 816   1        
- 817   1      }
- 818          
- 819          void fnguangzha_off(void){
- 820   1        
- 821   1        CWGZ=GZ_Close;  
- 822   1        Delay_1s(); 
- 823   1        if (MB_SGZ_ABW==Check_Enable)
- 824   1        {
- 825   2          
- 826   2          
- 827   2            P6status=P6;
- 828   2          if (SWGZ0==SWGZ_open)
- 829   2          {
- 830   3            Delay(10);
- 831   3            P6status=P6;
- 832   3            if (SWGZ0==SWGZ_open)
- 833   3            {
- 834   4              Delay(10);
- 835   4              P6status=P6;
- 836   4              if (SWGZ0==SWGZ_open)
- 837   4              {
- 838   5                halt();
- 839   5                CJDQ = JDQ_Close; //压缩机断电
- 840   5                SysFault(53);
- 841   5                while (1)
- 842   5                {
- 843   6                  Alarm(sound3);
- 844   6                  Delay_5s();
- 845   6                }
- 846   5              }
- 847   4            }
- 848   3          }
- 849   2        }
- 850   1      }
- 851          
- 852          
- 853          #endif
- 854          
- 855          
- 856          
- 857          
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        11/21/2026 20:20:09 PAGE 15  
-
- 858          
- 859          
- 860          
- 861          
- 862          
- 863          
- 864          
- 865          
+ 797   4            }
+ 798   3          }
+ 799   2        }
+ 800   1      }
+ 801          
+ 802          
+ 803          #endif
+ 804          
+ 805          
+ 806          
+ 807          
+ 808          
+ 809          
+ 810          
+ 811          
+ 812          
+ 813          
+ 814          
+ 815          
 
 
 MODULE INFORMATION:   STATIC OVERLAYABLE
-   CODE SIZE        =   4015    ----
+   CODE SIZE        =   3955    ----
    CONSTANT SIZE    =   ----    ----
    XDATA SIZE       =   ----       3
    PDATA SIZE       =   ----    ----
@@ -917,4 +864,4 @@ MODULE INFORMATION:   STATIC OVERLAYABLE
 END OF MODULE INFORMATION.
 
 
-C51 COMPILATION COMPLETE.  1 WARNING(S),  0 ERROR(S)
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

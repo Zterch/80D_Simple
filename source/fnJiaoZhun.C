@@ -22,6 +22,7 @@ void test1_6function(void)
 	  	  	  rinterrupt = rinterrupt_No;
 	  	  	  switch ( rbuf[8] )
 	  	  	  {
+                  case 0xD6: return;
 	  	  	      case 0x50:
 	  	  	  	  {  
 										//对应界面信号测试
@@ -55,14 +56,20 @@ void test1_6function(void)
 	  	  	  	  {  
 									  // 历史信息
 	  	  	  	  	  change_picture(0x05);
-	  	  	  	  	  lishi_info();
+	  	  	  	  	  if (ProductMetrics(UI_MENU) == UI_PWD) ProductPasswordPage();
 	  	  	  	  }
 	  	  	  	  break;
+                  case 0xC0:
+                      ProductEditor(UI_DOUBLE_CURVE, UI_MENU);
+                      break;
+                  case 0xC1:
+                      ProductEditor(UI_PROFILES, UI_MENU);
+                      break;
 	  	  	  	  case 0xB0:
 	  	  	  	  {  		
 									  // 保养修改
-	  	  	  	  	  change_picture(16);
-	  	  	  	  	  baoyang_xiugai();
+	  	  	  	  	  change_picture(UI_SERVICE);
+	  	  	  	  	  ProductEditor(UI_SERVICE, UI_MENU);
 	  	  	  	  }
 	  	  	  	  break;
 	  	     }
@@ -100,7 +107,20 @@ void MF_1_TestQuDong( void )
 						gzall_flag = 0;
 						CWGZ = GZ_Close;
 					}
-				}else if(rbuf[8]==0x52){  //预燃与否
+				}else if(rbuf[8]==0x52){	//闪恒指示灯
+					if( fls_flag==0 )
+					{
+						fls_flag = 1;
+						
+					}
+					else
+					{
+						fls_flag = 0;
+						Pwm_LD(pwm_ld_data_temp);
+						
+					}
+				}*/
+				if (rbuf[8]==0x53) {  //预燃与否
 					if( yr_flag==0 )
 					{
 						yr_flag = 1;    //预燃
@@ -114,8 +134,7 @@ void MF_1_TestQuDong( void )
 						CYR_A = YR_Close;//撤销预燃命令
 						CYR_B = YR_Close;
 					}
-				}else*/
-				if(rbuf[8]==0x53){	//开指示调节
+				}else if(rbuf[8]==0x54){	//开指示调节
 					if(pwm_ld_data==65535)
 					   pwm_ld_data=0;
 					else
@@ -123,18 +142,6 @@ void MF_1_TestQuDong( void )
 					Pwm_LD(pwm_ld_data);
 					pwm_ld_data_temp=pwm_ld_data;
 					
-				}else if(rbuf[8]==0x54){	//闪恒指示灯
-					if( fls_flag==0 )
-					{
-						fls_flag = 1;
-						
-					}
-					else
-					{
-						fls_flag = 0;
-						Pwm_LD(pwm_ld_data_temp);
-						
-					}
 				}else if(rbuf[8]==0x55){	//开关继电器
 					if( jdq_flag==0 )	  //开继电器
 					{
@@ -373,15 +380,9 @@ void MF_2_TestDianJi( void )
 
             // 处理左侧 7 个方框的点击（切换屏蔽状态）
             // 假设你的 DGUS 方框按键键值配置为 0x68 ~ 0x6E
-            if (rbuf[8] == 0x68)      { MB_SGZ_ABW = !MB_SGZ_ABW; }  // 假设对应 SSW
-            else if (rbuf[8] == 0x69) { MB_SGX = !MB_SGX; }          // 对应 SGX
-            else if (rbuf[8] == 0x6A) { MB_SLS = !MB_SLS; }          // 对应 SLS
-            else if (rbuf[8] == 0x6B) { MB_SLQSL_AB = !MB_SLQSL_AB; }// 对应 SLQSL
-            else if (rbuf[8] == 0x6C) { MB_SDY_AB = !MB_SDY_AB; }    // 对应 SDY
-            else if (rbuf[8] == 0x6D) { MB_ST_YC = !MB_ST_YC; }      // 对应 SGZ (假设)
-            else if (rbuf[8] == 0x6E) { MB_SYR_AB = !MB_SYR_AB; }    // 对应 SYR
-            
-            // 如果按下了屏蔽切换键，需要保存并刷新屏幕
+            /* All seven saved mask bits toggle; pulse protocol gates remain separate. */
+            EngineeringToggleMask(rbuf[8]);
+
             if (rbuf[8] >= 0x68 && rbuf[8] <= 0x6E)
             {
                 saveshuzu[0] = ucMaskByte;
@@ -448,8 +449,7 @@ void MF_5_KaiHuanGongZuo (void)
 	    //检测电机周期
 	    //fnDianJiCheckAdjust(5);
 		SetFrequency = 5;
-		ValidateVPParams();
-		NormalizeOpenLoopPulseParams();
+		EngineeringBeginTest();
 		//SetFrequency_last = 5;
 		
 		/* 操作面板初始化*/
@@ -473,6 +473,7 @@ void MF_5_KaiHuanGongZuo (void)
 		      break;
 		  }
 		  if(Status_JiaoZhun==3){
+              EngineeringEndTest();
 		      change_picture(0x07);
 		      break;
 		  }
@@ -924,7 +925,9 @@ uchar DaiJi_JiaoZhun(void)
 void ValidateVPParams(void)
 {
 	if (VP_Energy == 0 || VP_Energy > 100) VP_Energy = 10;
-	if (VP_PulseW < 150 || VP_PulseW > 5000) VP_PulseW = 200;
+    if (VP_PulseW < 50) VP_PulseW = 50;
+    if (VP_PulseW > 4950) VP_PulseW = 4950;
+    VP_PulseW = ((VP_PulseW + 25) / 50) * 50;
 	if (VP_K > 2000) VP_K = 300;
 	if (VP_B > 800) VP_B = 400;
 	if (VP_Base > 500) VP_Base = 0;
@@ -941,19 +944,15 @@ uint CalcVPVoltage(void)
 
 void NormalizeOpenLoopPulseParams(void)
 {
-	ValidateVPParams();
-	Pulse_time = (VP_PulseW + 25) / 50;
-	if (Pulse_time < 3) Pulse_time = 3;
-	if (double_pluse_flag && Pulse_time > 57) Pulse_time = 57;
-	/* Reserve 50 us below protocol maxima for software edge latency. */
-	if (Pulse_time > 99) Pulse_time = 99;
-	if (Pulse_time2 < 2) Pulse_time2 = 2;
-	if (Pulse_time2 > 59) Pulse_time2 = 59;
-	if (Pulse_jiange < 20) Pulse_jiange = 20;
-	if (Pulse_jiange > 60) Pulse_jiange = 60;
-	if (double_pluse_flag && Pulse_jiange < (Pulse_time + 3))
-		Pulse_jiange = Pulse_time + 3;
-	VP_PulseW = (uint)Pulse_time * 50;
+    ValidateVPParams();
+    Pulse_time = (VP_PulseW + 25) / 50;
+    if (Pulse_time < 1) Pulse_time = 1;
+    if (Pulse_time > 99) Pulse_time = 99;
+    if (Pulse_time2 < 1) Pulse_time2 = 1;
+    if (Pulse_time2 > 59) Pulse_time2 = 59;
+    if (Pulse_jiange < 1) Pulse_jiange = 1;
+    if (Pulse_jiange > 60) Pulse_jiange = 60;
+    VP_PulseW = (uint)Pulse_time * 50;
 }
 
 // 更新频率和电压显示到屏幕
@@ -965,7 +964,7 @@ void Update_Hz_Vt_Display(void)
         0x5A, 0xA5, 0x05, 0x82, 0x10, 0x31, 0x00, 0x00
     };
     cmd[7] = SetFrequency;
-    VP_Volt = CalcVPVoltage();
+    VP_Volt = engineering_test_voltage;
     cmd[14] = VP_Volt / 256;
     cmd[15] = VP_Volt % 256;
     
@@ -1039,8 +1038,9 @@ uchar DaiJi_JiaoZhun(void)
 {
     uchar key = 0;
     uchar simmer_last = 255;
+    uchar adjusted;
     OpenLoopStopPulses();
-    OpenLoopSimmerOff();
+    engineering_voltage_pending = 0;
     fnDischangVolt_OutPut_uiA(0);
     fnDischangVolt_OutPut_uiB(0);
     
@@ -1048,22 +1048,16 @@ uchar DaiJi_JiaoZhun(void)
     RevCount = 0;
     rinterrupt = rinterrupt_No;
     key_val = 0;
-    NormalizeOpenLoopPulseParams();
-    VP_Volt = CalcVPVoltage();
+    EngineeringNormalizePulses();
+    VP_Volt = engineering_test_voltage;
     
     // 2. 强制等待屏幕画图结束
-    Delay_1s();
+    /* Keep pre-ignition retries serviced without a blocking entry delay. */
  
     Update_Hz_Vt_Display(); 
     Show_DaiJi_Status(); 
 	
 	
-		if(am2302flg){
-				Read_DS18B20_Temp(); // 调用新驱动
-				am2302flg=0;
-				MF_Display_2302();   // 你的显示函数不需要改，因为读到的变量名还是 temperature_HJ
-		}
-
     while(1)
     {  
         OpenLoopSimmerService();
@@ -1082,33 +1076,18 @@ uchar DaiJi_JiaoZhun(void)
             
             // 【关键修改】先取键值，再清标志，然后清空可能存在的二次中断
             key = key_val; 
+            adjusted = EngineeringAdjustKey(key, 0);
+            if (adjusted)
+            {
+                if (adjusted == 1) Update_Hz_Vt_Display();
+                else if (adjusted == 2) Update_IFO_With_Value("首脉宽: ", (uint)Pulse_time * 50, "us");
+                else Update_IFO_With_Value("放电间隔: ", (uint)Pulse_jiange * 50, "us");
+                continue;
+            }
+
             
             switch ( key ) 
             {
-                case 0x74: // 频率 -
-                    if (SetFrequency > 3) SetFrequency--;
-                    Update_Hz_Vt_Display();
-                    Delay_100us(); // 防双发
-                    break;
-
-                case 0x73: // 频率 +
-                    if (SetFrequency < 60) SetFrequency++;
-                    Update_Hz_Vt_Display();
-                    Delay_100us();
-                    break;
-
-                case 0x76: // 电压 -
-                    if (VP_Energy > 1) VP_Energy--;
-                    Update_Hz_Vt_Display();
-                    Delay_100us();
-                    break;
-
-                case 0x75: // 电压 +
-                    if (VP_Energy < 100) VP_Energy++;
-                    Update_Hz_Vt_Display();
-                    Delay_100us();
-                    break;
-								
                 case 0x79: // 瞄准光
                     if(pwm_ld_data==65535) pwm_ld_data=0;
                     else pwm_ld_data += 65535/5;
@@ -1119,22 +1098,6 @@ uchar DaiJi_JiaoZhun(void)
                     Delay_100us(); // 防双发
                     break;
 
-                case 0x7A: // 放电间隔
-                    Pulse_jiange += 2;
-                    if(Pulse_jiange > 60) Pulse_jiange = 20;
-                    NormalizeOpenLoopPulseParams();
-                    Update_IFO_With_Value("放电间隔: ", Pulse_jiange * 50, "us  ");
-                    Delay_100us();
-                    break;
-								
-                case 0x80: // 首脉宽
-                    if (Pulse_time < (double_pluse_flag ? 57 : 99)) Pulse_time++;
-                    VP_PulseW = Pulse_time * 50;
-                    NormalizeOpenLoopPulseParams();
-                    Update_IFO_With_Value("首脉宽: ", Pulse_time * 50, "us  ");
-                    Delay_100us();
-                    break;
-								
 								case 0x81: // 待机
                     Show_IntoDaiJi_Status();
                     Delay_100us(); // 防双击
@@ -1142,8 +1105,8 @@ uchar DaiJi_JiaoZhun(void)
                     break;
 
                 case 0x82: // 准备 (触发进入准备页面)
-                    NormalizeOpenLoopPulseParams();
-                    VP_Volt = CalcVPVoltage();
+                    EngineeringNormalizePulses();
+                    VP_Volt = engineering_test_voltage;
                     if (open_loop_simmer_state == 0 || open_loop_simmer_state == 4)
                         OpenLoopSimmerStart();
                     Delay_100us(); // ?? 防双击：延时把第二次数据吃掉
@@ -1152,14 +1115,14 @@ uchar DaiJi_JiaoZhun(void)
 								
                 case 0x84: // 次脉宽
                     Pulse_time2++;
-                    if(Pulse_time2 > 59) Pulse_time2 = 2;
+                    if(Pulse_time2 > 59) Pulse_time2 = 1;
                     Update_IFO_With_Value("次脉宽: ", Pulse_time2 * 50, "us  ");
                     Delay_100us();
                     break;
 
                 case 0x83: // 单/双
-                    double_pluse_flag = !double_pluse_flag;
-                    NormalizeOpenLoopPulseParams();
+                    EngineeringSelectPulseMode();
+                    EngineeringNormalizePulses();
                     if(double_pluse_flag) Update_IFO_Text("双脉冲模式    ", 14);
                     else Update_IFO_Text("单脉冲模式    ", 14);
                     Delay_100us(); // ?? 防双发！
@@ -1518,8 +1481,9 @@ uchar ZhunBei_JiaoZhun(void)
 
     OpenLoopStopPulses();
     open_loop_fault = 0;
-    NormalizeOpenLoopPulseParams();
-    VP_Volt = CalcVPVoltage();
+    engineering_voltage_pending = 0;
+    EngineeringNormalizePulses();
+    VP_Volt = engineering_test_voltage;
     CA = 1;
     CB = 0;
     Select_Laser = ALight;
@@ -1544,11 +1508,12 @@ uchar ZhunBei_JiaoZhun(void)
             if (key == 0x71 || key == 0x81)
             {
                 OpenLoopStopPulses();
-                OpenLoopSimmerOff();
+                engineering_voltage_pending = 0;
                 fnDischangVolt_OutPut_uiA(0);
                 fnDischangVolt_OutPut_uiB(0);
                 if (key == 0x71)
                 {
+                    OpenLoopSimmerOff();
                     CWGZ = GZ_Close;
                     CJDQ = JDQ_Close;
                     jsy_flag = 0;
@@ -1557,6 +1522,15 @@ uchar ZhunBei_JiaoZhun(void)
                 }
                 return 1;
             }
+            if (EngineeringAdjustKey(key, fault_latched ? 0 : 1))
+            {
+                if (engineering_test_voltage == 0 && open_loop_scheduler_active)
+                {
+                    OpenLoopStopPulses();
+                    EngineeringApplyVoltage();
+                }
+                Update_Hz_Vt_Display();
+            }
         }
 
         P4status = P4;
@@ -1564,10 +1538,12 @@ uchar ZhunBei_JiaoZhun(void)
         if (!fault_latched && (open_loop_simmer_state == 4 || open_loop_fault))
         {
             fault_latched = 1;
+            engineering_voltage_pending = 0;
             OpenLoopStopPulses();
             OpenLoopSimmerOff();
             fnDischangVolt_OutPut_uiA(0);
         }
+        if (!fault_latched) EngineeringApplyVoltage();
         if (!SJTA0)
         {
             pedal_released = 1;
@@ -1876,92 +1852,7 @@ void MF_6_SheZhiQuXian (void)
 /*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
 void MF_6_SheZhiQuXian (void)
 {
-	ValidateVPParams();
-	VP_Volt = CalcVPVoltage();
-	vp_params_dirty = 0;
-	
-    // 1. 进页面先主动刷新一次所有参数，确保显示和内存一致 (对应6个控件)
-    UART0_Senddata(0x5a); UART0_Senddata(0xa5); UART0_Senddata(0x05); // 能量 0x1040
-    UART0_Senddata(0x82); UART0_Senddata(0x10); UART0_Senddata(0x40);
-    UART0_Senddata(VP_Energy/256); UART0_Senddata(VP_Energy%256);
-
-    UART0_Senddata(0x5a); UART0_Senddata(0xa5); UART0_Senddata(0x05); // 脉宽 0x1041
-    UART0_Senddata(0x82); UART0_Senddata(0x10); UART0_Senddata(0x41);
-    UART0_Senddata(VP_PulseW/256); UART0_Senddata(VP_PulseW%256);
-
-    UART0_Senddata(0x5a); UART0_Senddata(0xa5); UART0_Senddata(0x05); // K值 0x1042
-    UART0_Senddata(0x82); UART0_Senddata(0x10); UART0_Senddata(0x42);
-    UART0_Senddata(VP_K/256); UART0_Senddata(VP_K%256);
-
-    UART0_Senddata(0x5a); UART0_Senddata(0xa5); UART0_Senddata(0x05); // B值 0x1043
-    UART0_Senddata(0x82); UART0_Senddata(0x10); UART0_Senddata(0x43);
-    UART0_Senddata(VP_B/256); UART0_Senddata(VP_B%256);
-
-    UART0_Senddata(0x5a); UART0_Senddata(0xa5); UART0_Senddata(0x05); // 电压值 0x1044
-    UART0_Senddata(0x82); UART0_Senddata(0x10); UART0_Senddata(0x44);
-    UART0_Senddata(VP_Volt/256); UART0_Senddata(VP_Volt%256);
-
-    UART0_Senddata(0x5a); UART0_Senddata(0xa5); UART0_Senddata(0x05); // 基准值 0x1045
-    UART0_Senddata(0x82); UART0_Senddata(0x10); UART0_Senddata(0x45);
-    UART0_Senddata(VP_Base/256); UART0_Senddata(VP_Base%256);
-
-    // 2. 监听按键
-    while(1)
-    {
-        if (rinterrupt == rinterrupt_Yes)
-        {
-            rinterrupt = rinterrupt_No;
-            
-            // --- 保存键 ---
-            if (rbuf[8] == 0x96) 
-            {
-				ValidateVPParams();
-				VP_Volt = CalcVPVoltage();
-				vp_params_dirty = 0;
-                // 保存到 EEPROM (所有6个参数，确保存全)
-                saveshuzu[0] = VP_Energy/256; write_data(0xa0, Addr_VP_Energy, saveshuzu, 1); Delay(1000);
-                saveshuzu[0] = VP_Energy%256; write_data(0xa0, Addr_VP_Energy+1, saveshuzu, 1); Delay(1000);
-                
-                saveshuzu[0] = VP_PulseW/256; write_data(0xa0, Addr_VP_PulseW, saveshuzu, 1); Delay(1000);
-                saveshuzu[0] = VP_PulseW%256; write_data(0xa0, Addr_VP_PulseW+1, saveshuzu, 1); Delay(1000);
-                
-                saveshuzu[0] = VP_K/256; write_data(0xa0, Addr_VP_K, saveshuzu, 1); Delay(1000);
-                saveshuzu[0] = VP_K%256; write_data(0xa0, Addr_VP_K+1, saveshuzu, 1); Delay(1000);
-                
-                saveshuzu[0] = VP_B/256; write_data(0xa0, Addr_VP_B, saveshuzu, 1); Delay(1000);
-                saveshuzu[0] = VP_B%256; write_data(0xa0, Addr_VP_B+1, saveshuzu, 1); Delay(1000);
-
-                saveshuzu[0] = VP_Base/256; write_data(0xa0, Addr_VP_Base, saveshuzu, 1); Delay(1000);
-                saveshuzu[0] = VP_Base%256; write_data(0xa0, Addr_VP_Base+1, saveshuzu, 1); Delay(1000);
-                
-                // 屏幕提示 "SAVE OK!"
-                UART0_Senddata(0x5a); UART0_Senddata(0xa5); UART0_Senddata(0x0B);
-                UART0_Senddata(0x82); UART0_Senddata(0x10); UART0_Senddata(0x46); 
-                UART0_Send("SAVE OK!  ",10); 
-                
-                // 延时 1 秒后，发送空格清空提示
-                Delay_1s(); 
-                UART0_Senddata(0x5a); UART0_Senddata(0xa5); UART0_Senddata(0x0B);
-                UART0_Senddata(0x82); UART0_Senddata(0x10); UART0_Senddata(0x46); 
-                UART0_Send("          ",10); 
-            }
-            // --- 返回键 ---
-            else if (rbuf[8] == 0x97) 
-            {
-                change_picture(0x07); // 你的菜单页是7，十六进制是0x07
-                break; 
-            }
-        }
-		if (vp_params_dirty)
-		{
-			vp_params_dirty = 0;
-			ValidateVPParams();
-			VP_Volt = CalcVPVoltage();
-			UART0_Senddata(0x5a); UART0_Senddata(0xa5); UART0_Senddata(0x05);
-			UART0_Senddata(0x82); UART0_Senddata(0x10); UART0_Senddata(0x44);
-			UART0_Senddata(VP_Volt/256); UART0_Senddata(VP_Volt%256);
-		}
-    }
+    ProductEditor(UI_SINGLE_CURVE, UI_MENU);
 }
 /*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
 

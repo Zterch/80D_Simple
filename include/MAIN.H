@@ -36,6 +36,17 @@ extern volatile uchar open_loop_simmer_state;
 extern volatile uchar open_loop_simmer_attempts;
 extern volatile bit open_loop_fault;
 extern volatile uchar open_loop_pulse_stage;
+extern volatile uint idata ol_diag_first_count;
+extern volatile uint idata ol_diag_second_count;
+extern volatile uint idata ol_diag_second_not_ready_count;
+extern volatile uint idata ol_diag_first_ticks;
+extern volatile uint idata ol_diag_second_ticks;
+extern volatile uint idata ol_diag_gap_ticks;
+extern volatile uchar ol_diag_first_end_ready;
+extern volatile uchar ol_diag_second_start_ready;
+extern volatile uchar ol_diag_gap_saw_not_ready;
+extern volatile uchar ol_diag_gap_ready_returned;
+
 void OpenLoopStopPulses(void);
 void OpenLoopStartPulses(void);
 void OpenLoopSimmerOff(void);
@@ -45,9 +56,18 @@ void OpenLoopTimer2Tick(void);
 void OpenLoopTimer0Edge(void);
 
 
+void DS18B20_GPIO_Init(void);
+void Read_DS18B20_Temp(void);
 void ValidateVPParams(void);
 uint CalcVPVoltage(void);
 void NormalizeOpenLoopPulseParams(void);
+extern uint engineering_test_voltage;
+extern volatile bit engineering_voltage_pending;
+void EngineeringNormalizePulses(void);
+void EngineeringBeginTest(void);
+void EngineeringApplyVoltage(void);
+uchar EngineeringAdjustKey(uchar key, uchar ready);
+
 
 // EEPROM 存储地址（避开之前的地址，假设用 1000 开始）
 #define Addr_VP_Energy  1000
