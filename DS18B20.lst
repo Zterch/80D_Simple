@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   DS18B20                                                           11/26/2026 21:20:12 PAGE 1   
+C51 COMPILER V9.60.0.0   DS18B20                                                           12/01/2026 20:51:07 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE DS18B20
@@ -13,271 +13,278 @@ line level    source
    3          sbit DQ = P3^7;
    4          
    5          int ds18_temperature10 = 0;
-   6          bit ds18_valid = 0;
-   7          volatile bit ds18_bus_busy = 0;
-   8          volatile uchar ds18_age_ticks = 255;
-   9          uchar ds18_error = 1;
-  10          static uchar ds18_state;
-  11          static uchar ds18_stamp;
-  12          static uchar xdata scratchpad[9];
-  13          
-  14          /* Timer4 is unused by this product's UARTs/motor-free control path.
-  15           * SYSCLK/12 = 1.8432 MHz, zero auto-reload. Hardware timing avoids the old
-  16           * compiler-dependent loops; no Timer0/2 pulse registers are borrowed.
-  17           */
-  18          static uint BusTicks(void)
-  19          {
-  20   1          uchar high_byte, low_byte;
-  21   1          do
-  22   1          {
-  23   2              high_byte = TH4;
-  24   2              low_byte = TL4;
-  25   2          } while (high_byte != TH4);
-  26   1          return ((uint)high_byte << 8) | low_byte;
-  27   1      }
-  28          
-  29          static void WaitTicks(uint ticks)
-  30          {
-  31   1          uint start = BusTicks();
-  32   1          while ((uint)(BusTicks() - start) < ticks);
-  33   1      }
-  34          
-  35          static void TimerInit(void)
-  36          {
-  37   1          EIE2 &= ~0x04; /* No Timer4 interrupt. UART1 uses Timer1, not Timer4. */
-  38   1          T4CON = 0;
-  39   1          CKCON &= ~0x40;
-  40   1          RCAP4H = 0; RCAP4L = 0; TH4 = 0; TL4 = 0;
-  41   1          T4CON = 0x04;
-  42   1      }
-  43          
-  44          void DS18B20_GPIO_Init(void)
-  45          {
-  46   1          P3MDOUT &= ~0x80;
-  47   1          DQ = 1;
-  48   1          ds18_temperature10 = 0;
-  49   1          ds18_valid = 0;
-  50   1          ds18_bus_busy = 0;
-  51   1          ds18_age_ticks = 255;
-  52   1          ds18_error = 1;
-  53   1          ds18_state = 0;
-  54   1          ds18_stamp = open_loop_10ms_tick - 20;
-C51 COMPILER V9.60.0.0   DS18B20                                                           11/26/2026 21:20:12 PAGE 2   
+   6          volatile uchar ds18_thermal_state = 3; /* 0 normal, 1 <=5 C, 2 >35 C, 3 invalid */
+   7          bit ds18_valid = 0;
+   8          volatile bit ds18_bus_busy = 0;
+   9          volatile uchar ds18_age_ticks = 255;
+  10          uchar ds18_error = 1;
+  11          static uchar ds18_state;
+  12          static uchar ds18_stamp;
+  13          static uchar xdata scratchpad[9];
+  14          
+  15          /* Timer4 is unused by this product's UARTs/motor-free control path.
+  16           * SYSCLK/12 = 1.8432 MHz, zero auto-reload. Hardware timing avoids the old
+  17           * compiler-dependent loops; no Timer0/2 pulse registers are borrowed.
+  18           */
+  19          static uint BusTicks(void)
+  20          {
+  21   1          uchar high_byte, low_byte;
+  22   1          do
+  23   1          {
+  24   2              high_byte = TH4;
+  25   2              low_byte = TL4;
+  26   2          } while (high_byte != TH4);
+  27   1          return ((uint)high_byte << 8) | low_byte;
+  28   1      }
+  29          
+  30          static void WaitTicks(uint ticks)
+  31          {
+  32   1          uint start = BusTicks();
+  33   1          while ((uint)(BusTicks() - start) < ticks);
+  34   1      }
+  35          
+  36          static void TimerInit(void)
+  37          {
+  38   1          EIE2 &= ~0x04; /* No Timer4 interrupt. UART1 uses Timer1, not Timer4. */
+  39   1          T4CON = 0;
+  40   1          CKCON &= ~0x40;
+  41   1          RCAP4H = 0; RCAP4L = 0; TH4 = 0; TL4 = 0;
+  42   1          T4CON = 0x04;
+  43   1      }
+  44          
+  45          void DS18B20_GPIO_Init(void)
+  46          {
+  47   1          P3MDOUT &= ~0x80;
+  48   1          DQ = 1;
+  49   1          ds18_temperature10 = 0;
+  50   1          ds18_thermal_state = 3;
+  51   1          ds18_valid = 0;
+  52   1          ds18_bus_busy = 0;
+  53   1          ds18_age_ticks = 255;
+  54   1          ds18_error = 1;
+C51 COMPILER V9.60.0.0   DS18B20                                                           12/01/2026 20:51:07 PAGE 2   
 
-  55   1      }
-  56          
-  57          uchar DS18B20_Reset(void)
-  58          {
-  59   1          uchar start;
-  60   1          bit saved_ea, absent;
-  61   1          DQ = 1;
-  62   1          WaitTicks(20);
-  63   1          if (!DQ) return 1;
-  64   1          DQ = 0;
-  65   1          WaitTicks(940); /* >=480 us low; interrupts remain enabled. */
-  66   1          saved_ea = EA;
-  67   1          EA = 0;
-  68   1          start = TL4;
-  69   1          DQ = 1;
-  70   1          while ((uchar)(TL4 - start) < 130);
-  71   1          absent = DQ;
-  72   1          EA = saved_ea;
-  73   1          WaitTicks(800); /* high recovery totals >=480 us */
-  74   1          return absent || !DQ;
-  75   1      }
-  76          
-  77          static uchar ReadBit(void)
-  78          {
-  79   1          uchar start;
-  80   1          bit saved_ea, value;
-  81   1          saved_ea = EA;
-  82   1          EA = 0;
-  83   1          start = TL4;
-  84   1          DQ = 0;
-  85   1          while ((uchar)(TL4 - start) < 5);
-  86   1          DQ = 1;
-  87   1          while ((uchar)(TL4 - start) < 20);
-  88   1          value = DQ;
-  89   1          EA = saved_ea;
-  90   1          while ((uchar)(TL4 - start) < 130);
-  91   1          return value;
-  92   1      }
-  93          
-  94          void DS18B20_WriteByte(uchar value)
-  95          {
-  96   1          uchar i, start;
-  97   1          bit saved_ea;
-  98   1          for (i = 0; i < 8; i++)
-  99   1          {
- 100   2              saved_ea = EA;
- 101   2              EA = 0;
- 102   2              start = TL4;
- 103   2              DQ = 0;
- 104   2              if (value & 1)
- 105   2              {
- 106   3                  while ((uchar)(TL4 - start) < 5);
- 107   3              }
- 108   2              else
- 109   2              {
- 110   3                  while ((uchar)(TL4 - start) < 120);
- 111   3              }
- 112   2              DQ = 1;
- 113   2              EA = saved_ea;
- 114   2              while ((uchar)(TL4 - start) < 130);
- 115   2              value >>= 1;
- 116   2          }
-C51 COMPILER V9.60.0.0   DS18B20                                                           11/26/2026 21:20:12 PAGE 3   
+  55   1          ds18_state = 0;
+  56   1          ds18_stamp = open_loop_10ms_tick - 20;
+  57   1      }
+  58          
+  59          uchar DS18B20_Reset(void)
+  60          {
+  61   1          uchar start;
+  62   1          bit saved_ea, absent;
+  63   1          DQ = 1;
+  64   1          WaitTicks(20);
+  65   1          if (!DQ) return 1;
+  66   1          DQ = 0;
+  67   1          WaitTicks(940); /* >=480 us low; interrupts remain enabled. */
+  68   1          saved_ea = EA;
+  69   1          EA = 0;
+  70   1          start = TL4;
+  71   1          DQ = 1;
+  72   1          while ((uchar)(TL4 - start) < 130);
+  73   1          absent = DQ;
+  74   1          EA = saved_ea;
+  75   1          WaitTicks(800); /* high recovery totals >=480 us */
+  76   1          return absent || !DQ;
+  77   1      }
+  78          
+  79          static uchar ReadBit(void)
+  80          {
+  81   1          uchar start;
+  82   1          bit saved_ea, value;
+  83   1          saved_ea = EA;
+  84   1          EA = 0;
+  85   1          start = TL4;
+  86   1          DQ = 0;
+  87   1          while ((uchar)(TL4 - start) < 5);
+  88   1          DQ = 1;
+  89   1          while ((uchar)(TL4 - start) < 20);
+  90   1          value = DQ;
+  91   1          EA = saved_ea;
+  92   1          while ((uchar)(TL4 - start) < 130);
+  93   1          return value;
+  94   1      }
+  95          
+  96          void DS18B20_WriteByte(uchar value)
+  97          {
+  98   1          uchar i, start;
+  99   1          bit saved_ea;
+ 100   1          for (i = 0; i < 8; i++)
+ 101   1          {
+ 102   2              saved_ea = EA;
+ 103   2              EA = 0;
+ 104   2              start = TL4;
+ 105   2              DQ = 0;
+ 106   2              if (value & 1)
+ 107   2              {
+ 108   3                  while ((uchar)(TL4 - start) < 5);
+ 109   3              }
+ 110   2              else
+ 111   2              {
+ 112   3                  while ((uchar)(TL4 - start) < 120);
+ 113   3              }
+ 114   2              DQ = 1;
+ 115   2              EA = saved_ea;
+ 116   2              while ((uchar)(TL4 - start) < 130);
+C51 COMPILER V9.60.0.0   DS18B20                                                           12/01/2026 20:51:07 PAGE 3   
 
- 117   1      }
- 118          
- 119          uchar DS18B20_ReadByte(void)
- 120          {
- 121   1          uchar i, value = 0;
- 122   1          for (i = 0; i < 8; i++)
- 123   1          {
- 124   2              value >>= 1;
- 125   2              if (ReadBit()) value |= 0x80;
- 126   2          }
- 127   1          return value;
- 128   1      }
- 129          
- 130          static uchar ScratchCrc(void)
- 131          {
- 132   1          uchar i, j, value, crc = 0;
- 133   1          for (i = 0; i < 8; i++)
- 134   1          {
- 135   2              value = scratchpad[i];
- 136   2              for (j = 0; j < 8; j++)
- 137   2              {
- 138   3                  if ((crc ^ value) & 1) crc = (crc >> 1) ^ 0x8C;
- 139   3                  else crc >>= 1;
- 140   3                  value >>= 1;
- 141   3              }
- 142   2          }
- 143   1          return crc;
- 144   1      }
- 145          
- 146          static void DecodeScratchpad(void)
- 147          {
- 148   1          int raw;
- 149   1          uint unsigned_raw;
- 150   1          uchar resolution;
- 151   1          if (ScratchCrc() != scratchpad[8] || scratchpad[5] != 0xFF ||
- 152   1              scratchpad[6] != 0x0C || scratchpad[7] != 0x10 ||
- 153   1              (scratchpad[4] & 0x9F) != 0x1F)
- 154   1          {
- 155   2              ds18_error = 2;
- 156   2              ds18_valid = 0;
- 157   2              return;
- 158   2          }
- 159   1          unsigned_raw = ((uint)scratchpad[1] << 8) | scratchpad[0];
- 160   1          resolution = (scratchpad[4] >> 5) & 3;
- 161   1          if (resolution == 0) unsigned_raw &= 0xFFF8;
- 162   1          else if (resolution == 1) unsigned_raw &= 0xFFFC;
- 163   1          else if (resolution == 2) unsigned_raw &= 0xFFFE;
- 164   1          raw = (int)unsigned_raw;
- 165   1          if (raw < -880 || raw > 2000)
- 166   1          {
- 167   2              ds18_error = 2;
- 168   2              ds18_valid = 0;
- 169   2              return;
- 170   2          }
- 171   1          /* Signed 0.1 C, rounded to nearest tenth. */
- 172   1          ds18_temperature10 = raw < 0 ? -((-raw * 10 + 8) / 16) : (raw * 10 + 8) / 16;
- 173   1          temperature_HJ = ds18_temperature10 < 0 ? 0 : (uint)ds18_temperature10;
- 174   1          ds18_error = 0;
- 175   1          ds18_age_ticks = 0;
- 176   1          ds18_valid = 1;
- 177   1      }
- 178          
-C51 COMPILER V9.60.0.0   DS18B20                                                           11/26/2026 21:20:12 PAGE 4   
+ 117   2              value >>= 1;
+ 118   2          }
+ 119   1      }
+ 120          
+ 121          uchar DS18B20_ReadByte(void)
+ 122          {
+ 123   1          uchar i, value = 0;
+ 124   1          for (i = 0; i < 8; i++)
+ 125   1          {
+ 126   2              value >>= 1;
+ 127   2              if (ReadBit()) value |= 0x80;
+ 128   2          }
+ 129   1          return value;
+ 130   1      }
+ 131          
+ 132          static uchar ScratchCrc(void)
+ 133          {
+ 134   1          uchar i, j, value, crc = 0;
+ 135   1          for (i = 0; i < 8; i++)
+ 136   1          {
+ 137   2              value = scratchpad[i];
+ 138   2              for (j = 0; j < 8; j++)
+ 139   2              {
+ 140   3                  if ((crc ^ value) & 1) crc = (crc >> 1) ^ 0x8C;
+ 141   3                  else crc >>= 1;
+ 142   3                  value >>= 1;
+ 143   3              }
+ 144   2          }
+ 145   1          return crc;
+ 146   1      }
+ 147          
+ 148          static void DecodeScratchpad(void)
+ 149          {
+ 150   1          int raw;
+ 151   1          uint unsigned_raw;
+ 152   1          uchar resolution;
+ 153   1          if (ScratchCrc() != scratchpad[8] || scratchpad[5] != 0xFF ||
+ 154   1              scratchpad[6] != 0x0C || scratchpad[7] != 0x10 ||
+ 155   1              (scratchpad[4] & 0x9F) != 0x1F)
+ 156   1          {
+ 157   2              ds18_error = 2;
+ 158   2              ds18_valid = 0;
+ 159   2              return;
+ 160   2          }
+ 161   1          unsigned_raw = ((uint)scratchpad[1] << 8) | scratchpad[0];
+ 162   1          resolution = (scratchpad[4] >> 5) & 3;
+ 163   1          if (resolution == 0) unsigned_raw &= 0xFFF8;
+ 164   1          else if (resolution == 1) unsigned_raw &= 0xFFFC;
+ 165   1          else if (resolution == 2) unsigned_raw &= 0xFFFE;
+ 166   1          raw = (int)unsigned_raw;
+ 167   1          if (raw < -880 || raw > 2000)
+ 168   1          {
+ 169   2              ds18_error = 2;
+ 170   2              ds18_valid = 0;
+ 171   2              return;
+ 172   2          }
+ 173   1          /* Signed 0.1 C, rounded to nearest tenth. */
+ 174   1          ds18_temperature10 = raw < 0 ? -((-raw * 10 + 8) / 16) : (raw * 10 + 8) / 16;
+ 175   1          /* Publish one atomic byte for interrupt-side protection. C51 functions
+ 176   1           * share local storage unless reentrant: never copy the 16-bit reading
+ 177   1           * through a shared helper used by foreground and both pulse interrupts.
+ 178   1           */
+C51 COMPILER V9.60.0.0   DS18B20                                                           12/01/2026 20:51:07 PAGE 4   
 
- 179          static bit ReserveBus(void)
- 180          {
- 181   1          bit saved_et2;
- 182   1          uint phase;
- 183   1          uchar frequency;
- 184   1          saved_et2 = ET2;
- 185   1          ET2 = 0;
- 186   1          if (Pulse_time_flag)
- 187   1          {
- 188   2              ET2 = saved_et2;
- 189   2              return 0;
- 190   2          }
- 191   1          phase = open_loop_phase;
- 192   1          frequency = open_loop_frequency;
- 193   1          if (open_loop_scheduler_active &&
- 194   1              (!frequency || phase >= 10017 || (10017 - phase) / frequency < 100))
- 195   1          {
- 196   2              ET2 = saved_et2;
- 197   2              return 0; /* Need >=10 ms before the next pair for bus traffic. */
- 198   2          }
- 199   1          ds18_bus_busy = 1;
- 200   1          ET2 = saved_et2;
- 201   1          return 1;
- 202   1      }
- 203          
- 204          void DS18B20_Service(void)
- 205          {
- 206   1          uchar i, elapsed;
- 207   1          if (ds18_age_ticks >= 250) ds18_valid = 0;
- 208   1          elapsed = (uchar)(open_loop_10ms_tick - ds18_stamp);
- 209   1          if ((!ds18_state && elapsed < 20) || (ds18_state && elapsed < 80)) return;
- 210   1          if (!ReserveBus()) return;
- 211   1          TimerInit();
- 212   1          if (!ds18_state)
- 213   1          {
- 214   2              if (DS18B20_Reset())
- 215   2              {
- 216   3                  ds18_valid = 0;
- 217   3                  ds18_error = 1;
- 218   3              }
- 219   2              else
- 220   2              {
- 221   3                  DS18B20_WriteByte(0xCC);
- 222   3                  DS18B20_WriteByte(0x44);
- 223   3                  ds18_state = 1;
- 224   3              }
- 225   2              ds18_stamp = open_loop_10ms_tick;
- 226   2          }
- 227   1          else
- 228   1          {
- 229   2              if (!ReadBit())
- 230   2              {
- 231   3                  ds18_valid = 0;
- 232   3                  ds18_error = 3;
- 233   3              }
- 234   2              else if (DS18B20_Reset())
- 235   2              {
- 236   3                  ds18_valid = 0;
- 237   3                  ds18_error = 1;
- 238   3              }
- 239   2              else
- 240   2              {
-C51 COMPILER V9.60.0.0   DS18B20                                                           11/26/2026 21:20:12 PAGE 5   
+ 179   1          ds18_thermal_state = ds18_temperature10 <= 50 ? 1 : (ds18_temperature10 > 350 ? 2 : 0);
+ 180   1          temperature_HJ = ds18_temperature10 < 0 ? 0 : (uint)ds18_temperature10;
+ 181   1          ds18_error = 0;
+ 182   1          ds18_age_ticks = 0;
+ 183   1          ds18_valid = 1;
+ 184   1      }
+ 185          
+ 186          static bit ReserveBus(void)
+ 187          {
+ 188   1          bit saved_et2;
+ 189   1          uint phase;
+ 190   1          uchar frequency;
+ 191   1          saved_et2 = ET2;
+ 192   1          ET2 = 0;
+ 193   1          if (Pulse_time_flag)
+ 194   1          {
+ 195   2              ET2 = saved_et2;
+ 196   2              return 0;
+ 197   2          }
+ 198   1          phase = open_loop_phase;
+ 199   1          frequency = open_loop_frequency;
+ 200   1          if (open_loop_scheduler_active &&
+ 201   1              (!frequency || phase >= 10017 || (10017 - phase) / frequency < 100))
+ 202   1          {
+ 203   2              ET2 = saved_et2;
+ 204   2              return 0; /* Need >=10 ms before the next pair for bus traffic. */
+ 205   2          }
+ 206   1          ds18_bus_busy = 1;
+ 207   1          ET2 = saved_et2;
+ 208   1          return 1;
+ 209   1      }
+ 210          
+ 211          void DS18B20_Service(void)
+ 212          {
+ 213   1          uchar i, elapsed;
+ 214   1          if (ds18_age_ticks >= 250) ds18_valid = 0;
+ 215   1          elapsed = (uchar)(open_loop_10ms_tick - ds18_stamp);
+ 216   1          if ((!ds18_state && elapsed < 20) || (ds18_state && elapsed < 80)) return;
+ 217   1          if (!ReserveBus()) return;
+ 218   1          TimerInit();
+ 219   1          if (!ds18_state)
+ 220   1          {
+ 221   2              if (DS18B20_Reset())
+ 222   2              {
+ 223   3                  ds18_valid = 0;
+ 224   3                  ds18_error = 1;
+ 225   3              }
+ 226   2              else
+ 227   2              {
+ 228   3                  DS18B20_WriteByte(0xCC);
+ 229   3                  DS18B20_WriteByte(0x44);
+ 230   3                  ds18_state = 1;
+ 231   3              }
+ 232   2              ds18_stamp = open_loop_10ms_tick;
+ 233   2          }
+ 234   1          else
+ 235   1          {
+ 236   2              if (!ReadBit())
+ 237   2              {
+ 238   3                  ds18_valid = 0;
+ 239   3                  ds18_error = 3;
+ 240   3              }
+C51 COMPILER V9.60.0.0   DS18B20                                                           12/01/2026 20:51:07 PAGE 5   
 
- 241   3                  DS18B20_WriteByte(0xCC);
- 242   3                  DS18B20_WriteByte(0xBE);
- 243   3                  for (i = 0; i < 9; i++) scratchpad[i] = DS18B20_ReadByte();
- 244   3                  DecodeScratchpad();
+ 241   2              else if (DS18B20_Reset())
+ 242   2              {
+ 243   3                  ds18_valid = 0;
+ 244   3                  ds18_error = 1;
  245   3              }
- 246   2              ds18_state = 0;
- 247   2              ds18_stamp = open_loop_10ms_tick;
- 248   2          }
- 249   1          DQ = 1;
- 250   1          ds18_bus_busy = 0;
- 251   1      }
- 252          
- 253          void Read_DS18B20_Temp(void)
- 254          {
- 255   1          DS18B20_Service();
- 256   1      }
+ 246   2              else
+ 247   2              {
+ 248   3                  DS18B20_WriteByte(0xCC);
+ 249   3                  DS18B20_WriteByte(0xBE);
+ 250   3                  for (i = 0; i < 9; i++) scratchpad[i] = DS18B20_ReadByte();
+ 251   3                  DecodeScratchpad();
+ 252   3              }
+ 253   2              ds18_state = 0;
+ 254   2              ds18_stamp = open_loop_10ms_tick;
+ 255   2          }
+ 256   1          DQ = 1;
+ 257   1          ds18_bus_busy = 0;
+ 258   1      }
+ 259          
+ 260          void Read_DS18B20_Temp(void)
+ 261          {
+ 262   1          DS18B20_Service();
+ 263   1      }
 
 
 MODULE INFORMATION:   STATIC OVERLAYABLE
-   CODE SIZE        =    962    ----
+   CODE SIZE        =   1014    ----
    CONSTANT SIZE    =   ----    ----
-   XDATA SIZE       =     15    ----
+   XDATA SIZE       =     16    ----
    PDATA SIZE       =   ----    ----
    DATA SIZE        =   ----    ----
    IDATA SIZE       =   ----    ----

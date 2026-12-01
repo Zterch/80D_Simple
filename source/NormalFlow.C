@@ -4,6 +4,12 @@ volatile bit normal_flow_active = 0;
 volatile uchar normal_flow_fault = 0;
 volatile uchar normal_flow_state = 0;
 volatile bit normal_stop_requested = 0;
+volatile bit normal_parameters_pending = 0;
+static bit drain_pending;
+static uchar session_frequency;
+bit normal_selftest_pending = 0;
+static uchar selftest_stage, selftest_stamp;
+static bit selftest_power_wait;
 static uchar last_message = 255;
 static uchar history_next;
 static uchar history_count;
@@ -14,10 +20,12 @@ static uchar session_energy;
 static bit session_open;
 static ulong session_ticks;
 static ulong session_first_total;
+static ulong session_first_pulses;
 static uchar time_stamp;
 
 static uint UserVoltage(void)
 {
+    if (!SetEnergy_left) return 0;
     return ProductUserVoltage(SetEnergy_left);
 }
 
@@ -33,14 +41,6 @@ static void WriteByte(uint address, uchar value)
     write_data(0xA0, address, saveshuzu, 1);
 }
 
-static ulong ReadLong(uint address)
-{
-    uchar i;
-    ulong value = 0;
-    for (i = 0; i < 4; i++) value = (value << 8) | ReadByte(address + i);
-    if (value == 0xFFFFFFFFUL) value = 0;
-    return value;
-}
 
 static void WriteLong(uint address, ulong value)
 {
@@ -51,19 +51,24 @@ static void WriteLong(uint address, ulong value)
 
 static uchar EnergyMaximum(void)
 {
-    uint limit;
-    if (SetFrequency < 3) SetFrequency = 3;
-    if (SetFrequency > 60) SetFrequency = 60;
-    limit = maxShowPower / SetFrequency; /* Existing 90 W nominal setting cap. */
-    if (limit > maxEner) limit = maxEner;
-    if (limit < minEner) limit = minEner;
-    return (uchar)limit;
+    uchar band;
+    static uchar code narrow[] = {40,30,25,20,10,5};
+    static uchar code wide[] = {30,20,15,10,0,0};
+    if (SetFrequency < 8) SetFrequency = 8;
+    if (SetFrequency > 20) SetFrequency = 20;
+    band = SetFrequency <= 10 ? 0 : (SetFrequency - 9) / 2;
+    return product_mode == MODE_DUST ? wide[band] : narrow[band];
 }
 
 static void NormalizeUser(void)
 {
-    if (SetEnergy_left < minEner) SetEnergy_left = minEner;
-    if (SetEnergy_left > EnergyMaximum()) SetEnergy_left = EnergyMaximum();
+    uchar maximum = EnergyMaximum();
+    if (!maximum) SetEnergy_left = 0;
+    else
+    {
+        if (SetEnergy_left < minEner) SetEnergy_left = minEner;
+        if (SetEnergy_left > maximum) SetEnergy_left = maximum;
+    }
     SetEnergy_right = 0;
     SetFrequency_right = 0;
     CYR_B = YR_Close;
@@ -72,31 +77,70 @@ static void NormalizeUser(void)
     CB = 0;
 }
 
+static uchar TemperatureFault(void)
+{
+    /* No locals or interrupt masking. The driver publishes an atomic byte. */
+    if (!ds18_valid || ds18_age_ticks >= 250 || ds18_thermal_state > 2) return NF_TEMP_SENSOR;
+    if (ds18_thermal_state == 1) return NF_WATER_TEMP;
+    if (ds18_thermal_state == 2) return NF_TEMP_HIGH;
+    return NF_OK;
+}
+
+static bit IsTemperatureFault(uchar fault)
+{
+    return fault == NF_WATER_TEMP || fault == NF_TEMP_HIGH || fault == NF_TEMP_SENSOR;
+}
+
 /* No delays, cached inputs, local variables, UI, EEPROM or motor/ADC calls.
  * This same predicate is called from the foreground and pulse interrupts.
  * A-only wiring: unused B inputs do not participate.
  */
 uchar NormalFlowInterlock(void)
 {
-    if (MB_ST_YC && ((P4 & 0x03) != 0x02)) return NF_WATER_TEMP;
+    if (MB_ST_YC)
+    {
+        if (!ds18_valid || ds18_age_ticks >= 250 || ds18_thermal_state > 2) return NF_TEMP_SENSOR;
+        if (ds18_thermal_state == 1) return NF_WATER_TEMP;
+        if (ds18_thermal_state == 2) return NF_TEMP_HIGH;
+    }
     if (MB_SLQSL_AB && !(P5 & 0x10)) return NF_WATER_FLOW;
     if (MB_SDY_AB && (P6 & 0x08)) return NF_POWER;
     if (MB_SLS && !(P4 & 0x20)) return NF_DOOR;
     if (MB_SGX && (P4 & 0x10)) return NF_FIBER;
-    if (MB_SYM && !(P5 & 0x08)) return NF_WATER_LEVEL;
+    /* New system has no water-level sensor. Ignore P5.3 and legacy MB_SYM. */
     if (P4 & 0x80) return NF_RIGHT_PEDAL;
     return NF_OK;
 }
 
-void NormalFlowStop(void)
+static void HoldStop(void)
 {
     OpenLoopStopPulses();
-    OpenLoopSimmerOff();
+    normal_parameters_pending = 0;
     fnDischangVolt_OutPut_uiA(0);
     fnDischangVolt_OutPut_uiB(0);
     CWGZ = GZ_Close;
     biDischanging = Dischanging_No;
     normal_flow_state = 0;
+}
+
+void NormalFlowStop(void)
+{
+    HoldStop();
+    OpenLoopSimmerOff();
+}
+
+static bit AdjustUser(uchar key)
+{
+    switch (key)
+    {
+        case 0: if (SetFrequency > 8) { SetFrequency--; drain_pending = 1; } break;
+        case 1: if (SetFrequency < 20) SetFrequency++; break;
+        case 2: if (SetEnergy_left > minEner) SetEnergy_left--; break;
+        case 3: if (SetEnergy_left < EnergyMaximum()) SetEnergy_left++; break;
+        default: return 0;
+    }
+    NormalizeUser();
+    return 1;
 }
 
 /* Main status uses the user VP area; number fields retain ASCII encoding. */
@@ -108,25 +152,34 @@ static void StatusText(uchar message)
     last_message = message;
     switch (message)
     {
-        case NF_WATER_TEMP: text = "WATER TEMP"; break;
-        case NF_WATER_FLOW: text = "WATER FLOW"; break;
-        case NF_POWER: text = "POWER FAULT"; break;
-        case NF_DOOR: text = "CLOSE DOOR"; break;
-        case NF_FIBER: text = "INSERT FIBER"; break;
-        case NF_WATER_LEVEL: text = "WATER LEVEL"; break;
-        case NF_SIMMER: text = "SIMMER FAULT"; break;
-        case NF_RIGHT_PEDAL: text = "RIGHT DISABLED"; break;
-        case 20: text = "STANDBY"; break;
-        case 21: text = "RELEASE PEDAL"; break;
-        case 22: text = "WAIT SIMMER"; break;
-        case 23: text = "WAIT CHARGE"; break;
-        case 24: text = "READY"; break;
-        case 25: text = "WORKING"; break;
-        case 26: text = "B DISABLED"; break;
-        case 27: text = "USE MODE PW"; break;
-        case 29: text = "SERVICE DUE"; break;
-        case 30: text = "CAL REQUIRED"; break;
-        default: text = "ZERO VOLTAGE"; break;
+        case NF_WATER_TEMP: text = "\xCB\xAE\xCE\xC2\xB9\xFD\xB5\xCD"; break;
+        case NF_TEMP_HIGH: text = "\xCB\xAE\xCE\xC2\xB9\xFD\xB8\xDF\xC7\xEB\xB5\xC8\xB4\xFD"; break;
+        case NF_TEMP_SENSOR: text = "\xCB\xAE\xCE\xC2\xB4\xAB\xB8\xD0\xD2\xEC\xB3\xA3"; break;
+        case NF_WATER_FLOW: text = "\xCB\xAE\xC1\xF7\xB3\xF6\xB4\xED"; break;
+        case NF_POWER: text = "\xB5\xE7\xD4\xB4\xB9\xCA\xD5\xCF"; break;
+        case NF_DOOR: text = "\xC7\xEB\xB9\xD8\xC3\xC5"; break;
+        case NF_FIBER: text = "\xC7\xEB\xB2\xE5\xC8\xEB\xB9\xE2\xCF\xCB"; break;
+        case NF_WATER_LEVEL: text = "\xCB\xAE\xCE\xBB\xD2\xEC\xB3\xA3"; break;
+        case NF_SIMMER_OFF: text = "\xCF\xB5\xCD\xB3\xB9\xCA\xD5\xCF\x33\x34"; break;
+        case NF_SIMMER: text = normal_selftest_pending ? "\xCF\xB5\xCD\xB3\xB9\xCA\xD5\xCF\x33\x31" : "\xCF\xB5\xCD\xB3\xB9\xCA\xD5\xCF\x30\x36"; break;
+        case NF_SIMMER_RUN: text = "\xCF\xB5\xCD\xB3\xB9\xCA\xD5\xCF\x30\x38"; break;
+        case NF_RIGHT_PEDAL: text = "\xC7\xEB\xBC\xEC\xB2\xE9\xBD\xC5\xCC\xA4"; break;
+        case 20: text = "\xBD\xF8\xC8\xEB\xB4\xFD\xBB\xFA\xD7\xB4\xCC\xAC"; break;
+        case 21: text = "\xC7\xEB\xCB\xC9\xBF\xAA\xBD\xC5\xCC\xA4"; break;
+        case 22: text = "\xD4\xA4\xC8\xBC\xBC\xEC\xB2\xE2\xD6\xD0"; break;
+        case 23: text = "\xB5\xC8\xB4\xFD\xB3\xE4\xB5\xE7\xCD\xEA\xB3\xC9"; break;
+        case 24: text = "\xBD\xF8\xC8\xEB\xD7\xBC\xB1\xB8\xD7\xB4\xCC\xAC"; break;
+        case 25: text = "\xBC\xA4\xB9\xE2\xB7\xA2\xC9\xE4\xD6\xD0"; break;
+        case 26: text = "\xBD\xF6\xD6\xA7\xB3\xD6\xD7\xF3\xC2\xB7"; break;
+        case 27: text = "\xC7\xEB\xC9\xE8\xD6\xC3\xC4\xA3\xCA\xBD\xC2\xF6\xBF\xED"; break;
+        case 29: text = "\xC7\xEB\xBC\xB0\xCA\xB1\xB1\xA3\xD1\xF8\xC9\xE8\xB1\xB8"; break;
+        case 31: text = "\xD6\xCE\xC1\xC6\xBB\xFA\xD7\xD4\xBC\xEC\xD6\xD0"; break;
+        case 32: text = "\xD4\xA4\xC8\xBC\xB9\xD8\xB1\xD5\xBC\xEC\xB2\xE2"; break;
+        case 33: text = "\xD4\xA4\xC8\xBC\xBF\xAA\xC6\xF4\xBC\xEC\xB2\xE2"; break;
+        case 34: text = "\xB4\xCB\xC6\xB5\xC2\xCA\xBD\xFB\xD6\xB9\xB3\xF6\xB9\xE2"; break;
+        case NF_PULSE_TIMING: text = "\xBC\xE4\xB8\xF4\xD0\xEB\xB4\xF3\xD3\xDA\xCA\xD7\xBF\xED"; break;
+        case 30: text = "\xC7\xEB\xB1\xA3\xB4\xE6\xC4\xA3\xCA\xBD\xC7\xFA\xCF\xDF"; break;
+        default: text = "\xC7\xEB\xD6\xD8\xD0\xC2\xC9\xE8\xD6\xC3\xB2\xCE\xCA\xFD"; break;
     }
     UART0_Senddata(0x5A); UART0_Senddata(0xA5); UART0_Senddata(17);
     UART0_Senddata(0x82); UART0_Senddata(0x30); UART0_Senddata(0x80);
@@ -201,17 +254,24 @@ static void SessionFinish(void)
     ulong energy;
     ulong groups;
     uint elapsed_minutes10;
+    if (normal_drain_emitted)
+    {
+        ProductRecord(normal_drain_emitted, 100);
+        normal_drain_emitted = 0;
+    }
     if (!session_open) return;
     session_open = 0;
     groups = TotalPulse_U - session_first_total;
-    if (!groups) { ProductRecord(0, SetFrequency); return; }
+    /* A stop between the two edges of a pair still emitted its first pulse. */
+    if (product_actual_pulses > session_first_pulses + groups * (double_pluse_flag ? 2UL : 1UL)) groups++;
+    if (!groups) { ProductRecord(0, session_frequency); return; }
     energy = groups * session_energy;
     TotalPulse_benci += groups;
     TotalJoule_benci += energy;
     TotalJoule_benci_1 = TotalJoule_benci / 10UL;
-    TotalJoule_U += energy; /* Nominal setting total, never measured energy. */
-    Totalminutes_benci += (float)groups / SetFrequency / 6.0;
-    ProductRecord(groups, SetFrequency);
+    TotalJoule_U = TotalJoule_U > 0xFFFFFFFEUL - energy ? 0xFFFFFFFEUL : TotalJoule_U + energy;
+    Totalminutes_benci += (float)groups / session_frequency / 6.0;
+    ProductRecord(groups, session_frequency);
     WriteLong(Address_TP_U_HH, TotalPulse_U);
     WriteLong(Address_TJ_U_HH, TotalJoule_U);
     for (i = 0; i < NF_HISTORY_SIZE; i++) history_record[i] = 0;
@@ -222,10 +282,10 @@ static void SessionFinish(void)
     history_record[9] = (uchar)(energy >> 16);
     history_record[10] = (uchar)(energy >> 8);
     history_record[11] = (uchar)energy;
-    elapsed_minutes10 = (uint)(groups / ((ulong)SetFrequency * 6UL));
+    elapsed_minutes10 = (uint)(groups / ((ulong)session_frequency * 6UL));
     history_record[12] = (uchar)(elapsed_minutes10 >> 8);
     history_record[13] = (uchar)elapsed_minutes10;
-    history_record[15] = SetFrequency;
+    history_record[15] = session_frequency;
     history_record[16] = session_energy;
     history_record[17] = double_pluse_flag;
     for (i = 0; i < 30; i++) checksum ^= history_record[i];
@@ -246,15 +306,19 @@ void NormalFlowInit(void)
 {
     uchar i;
     normal_flow_active = 1;
+    drain_pending = 0;
     NormalFlowStop();
     normal_flow_fault = 0;
+    normal_selftest_pending = 1; selftest_stage = 0; selftest_power_wait = 0;
     biTestDianji = notTestDianji;
     PCA0CPM0 = 0;
     ucMaskByte = ReadByte(Address_ucMaskByte);
     SetFrequency_only = ReadByte(AddressFreq_left);
-    if (SetFrequency_only < 3 || SetFrequency_only > 60) SetFrequency_only = 5;
+    if (SetFrequency_only < 8) SetFrequency_only = 8;
+    if (SetFrequency_only > 20) SetFrequency_only = 20;
     SetFrequency_double = ReadByte(AddressFreq_left_double);
-    if (SetFrequency_double < 3 || SetFrequency_double > 60) SetFrequency_double = 3;
+    if (SetFrequency_double < 8) SetFrequency_double = 8;
+    if (SetFrequency_double > 20) SetFrequency_double = 20;
     SetEnergy_left_only = ReadByte(AddressEner_left);
     if (SetEnergy_left_only < minEner || SetEnergy_left_only > maxEner) SetEnergy_left_only = minEner;
     SetEnergy_left_double = ReadByte(AddressEner_left_double);
@@ -262,8 +326,7 @@ void NormalFlowInit(void)
     ProductSelectMode(MODE_FRAGMENT);
     SetFrequency = SetFrequency_only;
     SetEnergy_left = SetEnergy_left_only;
-    TotalPulse_U = ReadLong(Address_TP_U_HH);
-    TotalJoule_U = ReadLong(Address_TJ_U_HH);
+    /* ProductInit loaded and validated the canonical statistics already. */
     ProductStatsBoot();
     TotalPulse_benci = 0;
     TotalJoule_benci = 0;
@@ -296,12 +359,79 @@ void NormalFlowInit(void)
     read_realtime();
 }
 
+static void SelfTestService(void)
+{
+    uchar fault;
+    if (!normal_selftest_pending) return;
+    if (normal_flow_fault && !selftest_stage) selftest_stage = 4;
+    if (!selftest_stage)
+    {
+        CJDQ = JDQ_Open;
+        StatusText(31);
+        selftest_stamp = open_loop_10ms_tick; selftest_stage = 1;
+        return;
+    }
+    if (selftest_stage == 1)
+    {
+        if ((uchar)(open_loop_10ms_tick - selftest_stamp) < 100) return;
+        selftest_stage = 4;
+    }
+    /* Re-read all interlocks even while waiting on another input or on a
+     * latched ignition failure. The first currently failing input wins;
+     * an old water-flow message must never hide a newly missing sensor.
+     */
+    fault = NormalFlowInterlock();
+    if (fault || (P4 & 0x40))
+    {
+        NormalFlowStop(); selftest_stage = 4;
+        if (fault == NF_POWER)
+        {
+            CJDQ = JDQ_Close; selftest_power_wait = 1;
+        }
+        StatusText(fault ? fault : 21); return;
+    }
+    if (selftest_power_wait)
+    {
+        CJDQ = JDQ_Open; selftest_power_wait = 0;
+        selftest_stamp = open_loop_10ms_tick; selftest_stage = 1;
+        StatusText(31); return;
+    }
+    /* Pre-ignition OFF/ON failures still require explicit standby/reset. */
+    if (normal_flow_fault) { StatusText(normal_flow_fault); return; }
+    if (selftest_stage == 4)
+    {
+        OpenLoopSimmerOff(); StatusText(32);
+        selftest_stamp = open_loop_10ms_tick; selftest_stage = 2;
+    }
+    else if (selftest_stage == 2)
+    {
+        if ((uchar)(open_loop_10ms_tick - selftest_stamp) < 100) return;
+        if (P6 & 2) { CJDQ = JDQ_Close; normal_flow_fault = NF_SIMMER_OFF; StatusText(NF_SIMMER_OFF); return; }
+        OpenLoopSimmerStart(); StatusText(33); selftest_stage = 3;
+    }
+    else
+    {
+        OpenLoopSimmerService();
+        if (open_loop_simmer_state == 4)
+        {
+            NormalFlowStop(); CJDQ = JDQ_Close; normal_flow_fault = NF_SIMMER;
+            StatusText(NF_SIMMER); return;
+        }
+        if (open_loop_simmer_state == 3)
+        {
+            /* Keep successful ignition through standby and Ready transitions. */
+            HoldStop(); normal_selftest_pending = 0; StatusText(20);
+        }
+    }
+}
+
 uchar NormalFlowStandby(void)
 {
     uchar key;
     uchar fault;
-    NormalFlowStop();
+    HoldStop();
     SessionFinish();
+    if (normal_selftest_pending) selftest_stage = 0;
     normal_stop_requested = 0;
     last_message = 255;
     NormalFlowRefresh();
@@ -310,10 +440,28 @@ uchar NormalFlowStandby(void)
         ClockService();
         DS18B20_Service();
         ProductTelemetry(0);
-        fault = NormalFlowInterlock();
-        if (fault) StatusText(fault);
-        else if (normal_flow_fault) StatusText(normal_flow_fault);
-        else StatusText(!ProductModeCalibrated() ? 30 : (ProductMaintenanceDue() ? 29 : 20));
+        SelfTestService();
+        if (!normal_selftest_pending)
+        {
+            if (IsTemperatureFault(normal_flow_fault) && (!MB_ST_YC || !TemperatureFault()))
+                normal_flow_fault = 0;
+            fault = NormalFlowInterlock();
+            if (fault) NormalFlowStop();
+            else if (!normal_flow_fault && open_loop_simmer_state == 0)
+            { CJDQ = JDQ_Open; OpenLoopSimmerStart(); }
+            else if (!normal_flow_fault && open_loop_simmer_state != 4)
+            {
+                OpenLoopSimmerService();
+                if (open_loop_simmer_state == 4) normal_flow_fault = NF_SIMMER;
+            }
+            if (fault) StatusText(fault);
+            else if (P4 & 0x40) StatusText(21);
+            else if (normal_flow_fault) StatusText(normal_flow_fault);
+            else if (open_loop_simmer_state != 3) StatusText(22);
+            else if (product_mode == MODE_POPCORN && mode_widths[5] <= mode_widths[3]) StatusText(NF_PULSE_TIMING);
+            else if (!SetEnergy_left) StatusText(34);
+            else StatusText(!ProductModeCalibrated() ? 30 : (ProductMaintenanceDue() ? 29 : 20));
+        }
         if (rinterrupt_ld == rinterrupt_Yes)
         {
             rinterrupt_ld = rinterrupt_No;
@@ -324,25 +472,34 @@ uchar NormalFlowStandby(void)
         key = key_val;
         switch (key)
         {
-            case 0x00: if (SetFrequency > 3) SetFrequency--; break;
-            case 0x01: if (SetFrequency < 60) SetFrequency++; break;
-            case 0x02: if (SetEnergy_left > minEner) SetEnergy_left--; break;
-            case 0x03: if (SetEnergy_left < EnergyMaximum()) SetEnergy_left++; break;
+            case 0x0C:
+                if (normal_flow_fault) NormalFlowStop();
+                normal_flow_fault = 0;
+                if (normal_selftest_pending) { selftest_stage = 0; NormalFlowStop(); }
+                continue;
+            case 0: case 1: case 2: case 3: AdjustUser(key); break;
             case 0x04: case 0x05: case 0x06: case 0x07:
                 StatusText(26); continue;
             case 0x08: continue; /* No legacy preset controls on the new main page. */
-            case 0x09: return 4; /* User maintenance totals page. */
+            case 0x09: NormalFlowStop(); return 4; /* User maintenance totals page. */
             case 0x0B: fls_flag = !fls_flag; if (!fls_flag) Pwm_LD(pwm_ld_data); break;
             case 0x0E: AimKey(onf_flag ? 2 : 0); break;
             case 0x18: case 0x19: StatusText(27); continue; /* Use calibrated curve PW. */
             case 0x1A: case 0x1B: case 0x1C:
                 SaveUser();
                 ProductSelectMode(key == 0x1B ? MODE_POPCORN : (key == 0x1C ? MODE_DUST : MODE_FRAGMENT));
+                if ((double_pluse_flag ? SetFrequency_double : SetFrequency_only) < SetFrequency)
+                    drain_pending = 1;
                 SetFrequency = double_pluse_flag ? SetFrequency_double : SetFrequency_only;
                 SetEnergy_left = double_pluse_flag ? SetEnergy_left_double : SetEnergy_left_only;
                 break;
             case 0x0D:
+                if (normal_selftest_pending) continue;
+                if (normal_flow_fault) { StatusText(normal_flow_fault); continue; }
+                ProductPreparePulseParams();
+                if (!OpenLoopTimingValid()) { StatusText(NF_PULSE_TIMING); continue; }
                 if (!ProductModeCalibrated()) { StatusText(30); continue; }
+                if (!SetEnergy_left) { StatusText(34); continue; }
                 normal_flow_fault = NormalFlowInterlock();
                 if (normal_flow_fault) { StatusText(normal_flow_fault); continue; }
                 if (P4 & 0x40) { StatusText(21); continue; }
@@ -351,7 +508,6 @@ uchar NormalFlowStandby(void)
             default: continue;
         }
         NormalizeUser();
-        normal_flow_fault = 0;
         NormalFlowRefresh();
     }
 }
@@ -363,10 +519,15 @@ uchar NormalFlowReady(void)
     uchar ticks;
     uchar message;
     bit released = 0;
-    NormalFlowStop();
+    HoldStop();
+    if (normal_selftest_pending) return 1;
     normal_flow_fault = NormalFlowInterlock();
     if (normal_flow_fault) return 1;
+    ProductPreparePulseParams();
+    if (!OpenLoopTimingValid()) { StatusText(NF_PULSE_TIMING); return 1; }
     if (!ProductModeCalibrated()) { StatusText(30); return 1; }
+    NormalizeUser();
+    if (!SetEnergy_left) { StatusText(34); return 1; }
     normal_flow_state = 1;
     ProductSelectionColors();
     normal_flow_fault = 0;
@@ -378,7 +539,7 @@ uchar NormalFlowReady(void)
     VP_Volt = UserVoltage(); /* User energy does not overwrite engineering energy. */
     fnDischangVolt_OutPut_uiA(VP_Volt);
     CJDQ = JDQ_Open;
-    OpenLoopSimmerStart();
+    if (!open_loop_simmer_state) OpenLoopSimmerStart();
     read_realtime();
     last_message = 255;
     time_stamp = open_loop_10ms_tick;
@@ -393,7 +554,7 @@ uchar NormalFlowReady(void)
         OpenLoopSimmerService();
         fault = NormalFlowInterlock();
         if (!fault && (open_loop_simmer_state == 4 || open_loop_fault))
-            fault = normal_flow_fault ? normal_flow_fault : NF_SIMMER;
+            fault = normal_flow_fault ? normal_flow_fault : (normal_flow_state == 2 ? NF_SIMMER_RUN : NF_SIMMER);
         if (!fault && normal_flow_fault) fault = normal_flow_fault;
         if (fault)
         {
@@ -410,18 +571,46 @@ uchar NormalFlowReady(void)
             key = key_val;
             if (normal_stop_requested || key == 0x0C || key == 0x09)
             {
-                NormalFlowStop();
+                HoldStop();
+                if (key == 0x09) OpenLoopSimmerOff();
                 SessionFinish();
+                SaveUser();
                 ProductSelectionColors();
                 return key == 0x09 ? 4 : 1;
             }
             if (key == 0x0E) AimKey(onf_flag ? 2 : 0);
-            /* Parameter changes require standby: no live DAC or mode changes. */
+            if (key <= 3)
+            {
+                /* Inhibit new groups before changing multi-byte targets.
+                 * Timer0 completes both pulses using its immutable snapshot.
+                 */
+                normal_parameters_pending = 1;
+                AdjustUser(key);
+                NormalFlowRefresh();
+                if (drain_pending && (P4 & 0x40)) released = 0;
+            }
         }
         if (rinterrupt_ld == rinterrupt_Yes)
         {
             rinterrupt_ld = rinterrupt_No;
             AimKey(aim_key_val);
+        }
+        if (normal_parameters_pending && !Pulse_time_flag)
+        {
+            OpenLoopStopPulses();
+            SessionFinish();
+            normal_flow_state = 1;
+            biDischanging = Dischanging_No;
+            VP_Volt = UserVoltage();
+            fnDischangVolt_OutPut_uiA(VP_Volt);
+            normal_parameters_pending = 0;
+        }
+        if (normal_drain_active && normal_drain_emitted >= 50 && !Pulse_time_flag)
+        {
+            OpenLoopStopPulses();
+            SessionFinish();
+            drain_pending = 0;
+            fnDischangVolt_OutPut_uiA(VP_Volt);
         }
         if (!(P4 & 0x40))
         {
@@ -434,23 +623,36 @@ uchar NormalFlowReady(void)
                 SessionFinish();
             }
         }
-        else if (released && VP_Volt && open_loop_simmer_state == 3 && !open_loop_scheduler_active)
+        else if (released && VP_Volt && !normal_parameters_pending && open_loop_simmer_state == 3 && !open_loop_scheduler_active)
         {
-            CurPulse = 0;
-            session_ticks = 0;
-            session_first_total = TotalPulse_U;
-            time_stamp = open_loop_10ms_tick;
-            session_energy = SetEnergy_left;
-            session_open = 1;
-            normal_flow_state = 2;
-            biDischanging = Dischanging_Yes;
-            OpenLoopStartPulses();
+            if (drain_pending)
+            {
+                /* Zero charging reference while consuming residual charge.
+                 * Pedal/interlock/simmer checks remain active in both ISRs.
+                 */
+                fnDischangVolt_OutPut_uiA(0);
+                OpenLoopStartDrain();
+            }
+            else
+            {
+                CurPulse = 0;
+                session_ticks = 0;
+                session_first_total = TotalPulse_U;
+                session_first_pulses = product_actual_pulses;
+                time_stamp = open_loop_10ms_tick;
+                session_energy = SetEnergy_left;
+                session_frequency = SetFrequency;
+                session_open = 1;
+                normal_flow_state = 2;
+                biDischanging = Dischanging_Yes;
+                OpenLoopStartPulses();
+            }
         }
         if (!released) message = 21;
-        else if (!VP_Volt) message = 28;
+        else if (!VP_Volt) message = 34;
         else if (open_loop_simmer_state != 3) message = 22;
-        else if (!(P6 & 0x10) && !Pulse_time_flag) message = 23;
         else if (P4 & 0x40) message = 25;
+        else if (!(P6 & 0x10) && !Pulse_time_flag) message = 23;
         else message = 24;
         StatusText(message);
     }

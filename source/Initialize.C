@@ -145,6 +145,8 @@ void Safe_Read_VP_Params(void)
     if (VP_Base > 500) VP_Base = 0;*/
 }
 /*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
+/* Replaced by ProductInit/NormalFlowInit; legacy shared-curve/statistics init. */
+#if 0
 void Initialize_5Parameter ( void )
 {
 	uchar temp;
@@ -505,6 +507,8 @@ void Initialize_Other_Parameter ( void )
 	
 	return;
 }
+
+#endif
 
 void fnSelectTimer2_Fun2_first (void)
 {

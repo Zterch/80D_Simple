@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 1   
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE DISPLAY
@@ -62,7 +62,7 @@ line level    source
   50   1         TR1     = 1;                         // start Timer1
   51   1         CKCON   = 0x10;                      // Timer1 uses SYSCLK as time base
   52   1         PCON   |= 0x80;                      // SMOD00 = 1 
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 2   
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 2   
 
   53   1         TI0     = 1;                         // Indicate TX0 ready
   54   1         IE     |= 0x10;
@@ -126,7 +126,7 @@ line level    source
  111          {
  112   1          if (SCON0 & 0x02)
  113   1          {
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 3   
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 3   
 
  114   2              SCON0 &= ~0x02;
  115   2              if (SendCount != 0)
@@ -190,7 +190,7 @@ line level    source
  173          {
  174   1        UART0_Senddata(0x5a);
  175   1        UART0_Senddata(0xa5);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 4   
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 4   
 
  176   1        UART0_Senddata(0x03);
  177   1        UART0_Senddata(0x81);
@@ -254,7 +254,7 @@ line level    source
  235   1          UART0_Senddata(0x06);
  236   1        UART0_Senddata(0x82);
  237   1        UART0_Senddata(0x30);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 5   
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 5   
 
  238   1        UART0_Senddata(0x30);   
  239   1        UART0_Senddata(EnergyByte/10+0x30);
@@ -318,7 +318,7 @@ line level    source
  297   2          UART0_Send(".",1);
  298   2          UART0_Senddata(EnergyByte%10+0x30); 
  299   2        }else{
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 6   
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 6   
 
  300   2            UART0_Senddata(EnergyByte%100/10+0x30);
  301   2          UART0_Send(".",1);
@@ -382,7 +382,7 @@ line level    source
  359            UART0_Send(".",1);
  360            UART0_Senddata(EnergyByte%10+0x30); 
  361            }
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 7   
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 7   
 
  362                      
  363          }   */
@@ -446,7 +446,7 @@ line level    source
  421   1          // 基础框架：5A A5 长度 82 10 32
  422   1          UART0_Senddata(0x5A);
  423   1          UART0_Senddata(0xA5);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 8   
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 8   
 
  424   1          UART0_Senddata(14 + 3); // 长度 = 14数据 + 3控制字
  425   1          UART0_Senddata(0x82);
@@ -510,7 +510,7 @@ line level    source
  483   1        
  484   1        /*if(rbuf[8]==0x51){
  485   1          if(gzall_flag)
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 9   
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 9   
 
  486   1            UART0_Send("    光闸  打开",14);
  487   1          else 
@@ -574,7 +574,7 @@ line level    source
  545            UART0_Senddata(0x00);
  546            UART0_Send("SDY_A:---",9);
  547            UART0_Senddata(SDY_A|0x30);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 10  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 10  
 
  548            UART0_Send("    ",4);
  549            UART0_Send("SDY_B:---",9);
@@ -638,7 +638,7 @@ line level    source
  607            UART0_Send("    ",4);
  608            UART0_Send("SGWB:----",9);
  609            UART0_Senddata(SGWB|0x30);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 11  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 11  
 
  610            UART0_Senddata(0x0D);
  611            UART0_Senddata(0x0A);
@@ -702,7 +702,7 @@ line level    source
  669          void Display_dianji_Fre(uchar cc )
  670          {
  671   1        UART0_Senddata(0x5a);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 12  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 12  
 
  672   1        UART0_Senddata(0xa5);
  673   1          UART0_Senddata(5);
@@ -766,7 +766,7 @@ line level    source
  731   1          Send_Status_Byte(0x1021, MB_SGX);
  732   1          Send_Status_Byte(0x1022, MB_SLS);
  733   1          Send_Status_Byte(0x1023, MB_SLQSL_AB);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 13  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 13  
 
  734   1          Send_Status_Byte(0x1024, MB_SDY_AB);
  735   1          Send_Status_Byte(0x1025, MB_ST_YC);   // 或 MB_SYM，看你的物理定义
@@ -830,7 +830,7 @@ line level    source
  793   1        UART0_Senddata(TotalPulse_U/16777216);
  794   1        UART0_Senddata(TotalPulse_U%16777216/65536);
  795   1        UART0_Senddata(TotalPulse_U%65536/256);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 14  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 14  
 
  796   1        UART0_Senddata(TotalPulse_U%256);
  797   1      
@@ -894,7 +894,7 @@ line level    source
  855   2            UART0_Send("  继电器  打开",14);
  856   2          else 
  857   2            UART0_Send("  继电器  关闭",14);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 15  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 15  
 
  858   2        }
  859   1        else if(rbuf[8]==0x79){
@@ -958,7 +958,7 @@ line level    source
  917   2          UART0_Send("进入",4);
  918   2          UART0_Senddata(0xB4);//待
  919   2          UART0_Senddata(0xFD);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 16  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 16  
 
  920   2          UART0_Send("机状态  ",8);
  921   2        } 
@@ -1022,7 +1022,7 @@ line level    source
  979   1        UART0_Senddata(0x0c);
  980   1        UART0_Senddata(0x10);
  981   1        UART0_Senddata(cc/256);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 17  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 17  
 
  982   1        UART0_Senddata(cc%256);
  983   1      }
@@ -1086,7 +1086,7 @@ line level    source
 1041   1        UART0_Send("NO  SAVE",8);                 
 1042   1                          
 1043   1      }
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 18  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 18  
 
 1044          void LCDqudong6_saved (  )
 1045          { 
@@ -1150,7 +1150,7 @@ line level    source
 1103          
 1104          void LCD_rf (  )
 1105          { 
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 19  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 19  
 
 1106   1      
 1107   1        UART0_Senddata(0x5a);
@@ -1214,7 +1214,7 @@ line level    source
 1165   1        UART0_Senddata(0x08);
 1166   1        UART0_Senddata(0xa0);
 1167   1        UART0_Send("水温：",6);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 20  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 20  
 
 1168   1        UART0_Senddata(temperature_SW/100+0x30);
 1169   1        UART0_Senddata(temperature_SW%100/10+0x30);
@@ -1278,7 +1278,7 @@ line level    source
 1227   1          UART0_Senddata(207/256);
 1228   1        UART0_Senddata(207%256);
 1229   1        UART0_Senddata(800/256);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 21  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 21  
 
 1230   1        UART0_Senddata(800%256);
 1231   1        UART0_Senddata(435/256);
@@ -1342,7 +1342,7 @@ line level    source
 1289   1        UART0_Senddata(560%256);
 1290   1        UART0_Senddata(475/256);
 1291   1        UART0_Senddata(475%256);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 22  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 22  
 
 1292   1          UART0_Senddata(137/256);
 1293   1        UART0_Senddata(137%256);
@@ -1406,7 +1406,7 @@ line level    source
 1351          void show_ldon_qiehuan(void){
 1352   1          UART0_Senddata(0x5a);
 1353   1        UART0_Senddata(0xa5);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 23  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 23  
 
 1354   1          UART0_Senddata(0x15);
 1355   1        UART0_Senddata(0x82);
@@ -1470,7 +1470,7 @@ line level    source
 1413   1        UART0_Senddata(0x90);
 1414   1        UART0_Senddata(0x00);
 1415   1        UART0_Senddata(0x06);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 24  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 24  
 
 1416   1          UART0_Senddata(0x00);
 1417   1        UART0_Senddata(0x01);
@@ -1534,7 +1534,7 @@ line level    source
 1475   1        UART0_Senddata(0x02);
 1476   1        UART0_Senddata(341/256);
 1477   1        UART0_Senddata(341%256);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 25  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 25  
 
 1478   1          UART0_Senddata(266/256);
 1479   1        UART0_Senddata(266%256);
@@ -1598,7 +1598,7 @@ line level    source
 1537   1        UART0_Senddata(339%256);
 1538   1        UART0_Senddata(351/256);
 1539   1        UART0_Senddata(351%256);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 26  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 26  
 
 1540   1        UART0_Senddata(42/256);
 1541   1        UART0_Senddata(42%256);
@@ -1662,7 +1662,7 @@ line level    source
 1599   1        UART0_Send("B",1);
 1600   1        UART0_Senddata(dd/100+0x30); 
 1601   1        UART0_Send(".",1);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 27  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 27  
 
 1602   1        UART0_Senddata(dd%100/10+0x30);
 1603   1        UART0_Senddata(dd%10+0x30);
@@ -1726,7 +1726,7 @@ line level    source
 1661   1        else if(rbuf[8]==0x1A)                
 1662   1          UART0_Send("单脉冲模式    ",14);
 1663   1        else if(rbuf[8]==0x1B)                
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 28  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 28  
 
 1664   1          UART0_Send("多脉冲模式    ",14);
 1665   1      
@@ -1790,7 +1790,7 @@ line level    source
 1723   1      
 1724   1      }
 1725          void SysFault(uchar i)
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 29  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 29  
 
 1726          {    
 1727   1        UART0_Senddata(0x5a);
@@ -1854,7 +1854,7 @@ line level    source
 1785   1        UART0_Send("请插入光纤    ",14); 
 1786   1      }
 1787          void LCD_WaterSteamError (void)
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 30  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 30  
 
 1788          {
 1789   1        UART0_Senddata(0x5a);
@@ -1918,7 +1918,7 @@ line level    source
 1847          {
 1848   1        UART0_Senddata(0x5a);
 1849   1        UART0_Senddata(0xa5);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 31  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 31  
 
 1850   1          UART0_Senddata(0x11);
 1851   1        UART0_Senddata(0x82);
@@ -1982,7 +1982,7 @@ line level    source
 1909   2        }else if(cccc==6){
 1910   2          dizhi_h=0x12;
 1911   2          dizhi_l=0x70;
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 32  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 32  
 
 1912   2        }else if(cccc==7){
 1913   2          dizhi_h=0x13;
@@ -2046,7 +2046,7 @@ line level    source
 1971   2        }else if(cccc==10){
 1972   2          dizhi_h=0x14;
 1973   2          dizhi_l=0x70;
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 33  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 33  
 
 1974   2        }
 1975   1        UART0_Senddata(0x5a);
@@ -2110,7 +2110,7 @@ line level    source
 2033   1        UART0_Senddata(0x82);
 2034   1        UART0_Senddata(0x17);
 2035   1        UART0_Senddata(0x00); 
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 34  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 34  
 
 2036   1        UART0_Senddata((temperature_HJ/100)|0x30);    
 2037   1        UART0_Senddata((temperature_HJ/10%10)|0x30);
@@ -2174,7 +2174,7 @@ line level    source
 2095   1      
 2096   1      }
 2097          
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 35  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 35  
 
 2098          
 2099          void fnShowwork_database(void )
@@ -2238,7 +2238,7 @@ line level    source
 2157   1        UART0_Senddata((tuijian_database[1][2]%10)|0x30);
 2158   1        UART0_Send("J",1);
 2159   1        Delay( 1000 );
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 36  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 36  
 
 2160   1      
 2161   1        UART0_Senddata(0x5a);
@@ -2302,7 +2302,7 @@ line level    source
 2219   1        Delay( 1000 );
 2220   1      
 2221   1        UART0_Senddata(0x5a);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 37  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 37  
 
 2222   1        UART0_Senddata(0xa5);
 2223   1          UART0_Senddata(12);  //数据+指令每次不得大于256
@@ -2366,7 +2366,7 @@ line level    source
 2281   1      }
 2282          
 2283          
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 38  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 38  
 
 2284          void fnshowshuiliu_JiaoZhun(void){
 2285   1          
@@ -2430,7 +2430,7 @@ line level    source
 2343   1        UART0_Senddata(0x06);
 2344   1          UART0_Senddata(0x00);
 2345   1        UART0_Senddata(0x01);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 39  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 39  
 
 2346   1        UART0_Senddata(0x00);
 2347   1        UART0_Senddata(0x05);
@@ -2494,7 +2494,7 @@ line level    source
 2405   1        UART0_Senddata(627/256);
 2406   1        UART0_Senddata(627%256);
 2407   1        UART0_Senddata(60/256);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 40  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 40  
 
 2408   1        UART0_Senddata(60%256);
 2409   1        UART0_Senddata(541/256);
@@ -2558,7 +2558,7 @@ line level    source
 2467   2        }
 2468   1        else if(data_rf[0]==0x01&&data_rf[1]==0x02){
 2469   2          UART0_Send("爱科凯能  AT-HF- 600um    ",26);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 41  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 41  
 
 2470   2          gx_ener_restrict=2;
 2471   2        }
@@ -2622,7 +2622,7 @@ line level    source
 2529   1        UART0_Send("系统故障80                ",26);
 2530   1        Delay( 1000 );
 2531   1      }
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 42  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 42  
 
 2532          
 2533          
@@ -2686,7 +2686,7 @@ line level    source
 2591   1        UART0_Senddata(0x5a);
 2592   1        UART0_Senddata(0xa5);
 2593   1        UART0_Senddata(19);
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 43  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 43  
 
 2594   1        UART0_Senddata(0x82);
 2595   1        UART0_Senddata(0x19);
@@ -2750,7 +2750,7 @@ line level    source
 2653   1        UART0_Senddata(baoyang_cankao%256);
 2654   1        Delay( 1000 );
 2655   1      
-C51 COMPILER V9.60.0.0   DISPLAY                                                           11/26/2026 21:20:11 PAGE 44  
+C51 COMPILER V9.60.0.0   DISPLAY                                                           12/01/2026 20:51:07 PAGE 44  
 
 2656   1      }
 2657          

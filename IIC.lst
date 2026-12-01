@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   IIC                                                               11/26/2026 21:20:11 PAGE 1   
+C51 COMPILER V9.60.0.0   IIC                                                               12/01/2026 20:51:06 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE IIC
@@ -62,7 +62,7 @@ line level    source
   52   1           * at least one full tick after STOP, independent of foreground phase.
   53   1           * Delay fallback also covers callers with the tick interrupt disabled.
   54   1           */
-C51 COMPILER V9.60.0.0   IIC                                                               11/26/2026 21:20:11 PAGE 2   
+C51 COMPILER V9.60.0.0   IIC                                                               12/01/2026 20:51:06 PAGE 2   
 
   55   1          uchar stamp = open_loop_10ms_tick;
   56   1          uint guard = 0;
@@ -126,7 +126,7 @@ line level    source
  114   2                  SMB0DAT = (uchar)(start_adr >> 8);
  115   2                  addr_num = 2;
  116   2                  break;
-C51 COMPILER V9.60.0.0   IIC                                                               11/26/2026 21:20:11 PAGE 3   
+C51 COMPILER V9.60.0.0   IIC                                                               12/01/2026 20:51:06 PAGE 3   
 
  117   2              case 0x28:
  118   2                  if (read_sign)
@@ -190,7 +190,7 @@ line level    source
 
 
 MODULE INFORMATION:   STATIC OVERLAYABLE
-C51 COMPILER V9.60.0.0   IIC                                                               11/26/2026 21:20:11 PAGE 4   
+C51 COMPILER V9.60.0.0   IIC                                                               12/01/2026 20:51:06 PAGE 4   
 
    CODE SIZE        =    710    ----
    CONSTANT SIZE    =   ----    ----

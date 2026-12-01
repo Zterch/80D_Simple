@@ -8,6 +8,8 @@ volatile uchar open_loop_simmer_state = 0; /* 0 off, 1 try, 2 pause, 3 hold, 4 f
 volatile uchar open_loop_simmer_attempts = 0;
 volatile bit open_loop_fault = 0;
 volatile uchar open_loop_pulse_stage = 0;  /* 1 first pulse, 2 gap, 3 second pulse */
+volatile bit normal_drain_active = 0;
+volatile uchar normal_drain_emitted = 0;
 static uchar simmer_stamp;
 static bit saved_pt0;
 static uint idata reload_first;
@@ -44,6 +46,7 @@ void OpenLoopStopPulses(void)
     open_loop_pulse_stage = 0;
     if (open_loop_scheduler_active) PT0 = saved_pt0;
     open_loop_scheduler_active = 0;
+    normal_drain_active = 0;
     CCDFD = 1;
     CNL = 1;                /* Energy feedback integrator is unused. */
 }
@@ -103,11 +106,20 @@ void OpenLoopSimmerService(void)
     }
 }
 
+/* All times use 50 us units; spacing is first-rise to second-rise.
+ * At least one unit LOW is required for two distinct electrical pulses.
+ */
+bit OpenLoopTimingValid(void)
+{
+    return !double_pluse_flag || Pulse_jiange > Pulse_time;
+}
+
 void OpenLoopStartPulses(void)
 {
     OpenLoopStopPulses();
     if (normal_flow_active) ProductPreparePulseParams();
     else EngineeringNormalizePulses();
+    if (!OpenLoopTimingValid()) { open_loop_fault = 1; return; }
     /* One timer interrupt per edge, rather than stopping/reloading every 50 us.
      * One 50 us unit is 92.16 counts at SYSCLK/12 = 1.8432 MHz.
      */
@@ -115,7 +127,8 @@ void OpenLoopStartPulses(void)
     reload_second = (uint)(65536UL - ((ulong)Pulse_time2 * 2304UL + 12UL) / 25UL);
     reload_gap = 0;
     if (double_pluse_flag)
-        reload_gap = (uint)(65536UL - ((ulong)Pulse_jiange * 2304UL + 12UL) / 25UL);
+        reload_gap = (uint)(65536UL - (((ulong)Pulse_jiange * 2304UL + 12UL) / 25UL -
+                           (uint)(65536UL - reload_first)));
     ol_diag_first_ticks = (uint)(65536UL - reload_first);
     ol_diag_second_ticks = (uint)(65536UL - reload_second);
     ol_diag_gap_ticks = double_pluse_flag ? (uint)(65536UL - reload_gap) : 0;
@@ -146,6 +159,23 @@ void OpenLoopStartPulses(void)
     open_loop_scheduler_active = 1;
     ET2 = 1;
     TR2 = 1;
+}
+
+/* Old short discharge: 50 triggers, 200 us high, 10 ms period.
+ * Timer-driven and abortable; charge-ready is deliberately not required for
+ * consuming residual charge with a zero charging reference.
+ */
+void OpenLoopStartDrain(void)
+{
+    normal_parameters_pending = 1;
+    OpenLoopStartPulses();
+    if (!open_loop_scheduler_active) { normal_parameters_pending = 0; return; }
+    normal_drain_emitted = 0;
+    reload_first = (uint)(65536UL - 369UL);
+    normal_drain_active = 1;
+    open_loop_frequency = 100;
+    open_loop_phase = 9917;
+    normal_parameters_pending = 0;
 }
 
 void OpenLoopTimer2Tick(void)
@@ -187,6 +217,8 @@ void OpenLoopTimer2Tick(void)
         return;
     }
     if (open_loop_fault) return;
+    if (normal_flow_active && normal_parameters_pending) return;
+    if (normal_drain_active && normal_drain_emitted >= 50) return;
     if (!normal_flow_active && engineering_voltage_pending) return;
     if (open_loop_pulse_stage == 2)
     {
@@ -197,10 +229,11 @@ void OpenLoopTimer2Tick(void)
     if (open_loop_phase >= 10017)
     {
         open_loop_phase -= 10017;
-        if (!Pulse_time_flag && !ds18_bus_busy && (P6 & 0x10))
+        if (!Pulse_time_flag && !ds18_bus_busy && ((P6 & 0x10) || normal_drain_active))
         {
             ol_diag_first_count++;
-            if (normal_flow_active) product_actual_pulses++;
+            if (normal_drain_active) normal_drain_emitted++;
+            if (normal_flow_active && product_actual_pulses < 0xFFFFFFFEUL) product_actual_pulses++;
             TR0 = 0;
             TL0 = (uchar)reload_first;
             TH0 = (uchar)(reload_first >> 8);
@@ -240,7 +273,7 @@ void OpenLoopTimer0Edge(void)
         if (!(P6 & 0x02) || CYR_A != YR_Open) open_loop_fault = 1;
         return;
     }
-    if (open_loop_pulse_stage == 1 && double_pluse_flag)
+    if (open_loop_pulse_stage == 1 && double_pluse_flag && !normal_drain_active)
     {
         ol_diag_first_end_ready = (P6 & 0x10) ? 1 : 0;
         ol_diag_gap_saw_not_ready = !ol_diag_first_end_ready;
@@ -254,7 +287,7 @@ void OpenLoopTimer0Edge(void)
     {
         ol_diag_second_start_ready = (P6 & 0x10) ? 1 : 0;
         ol_diag_second_count++;
-        if (normal_flow_active) product_actual_pulses++;
+        if (normal_flow_active && product_actual_pulses < 0xFFFFFFFEUL) product_actual_pulses++;
         if (!ol_diag_second_start_ready) ol_diag_second_not_ready_count++;
         else if (ol_diag_gap_saw_not_ready) ol_diag_gap_ready_returned = 1;
         TL0 = (uchar)reload_second;
@@ -268,8 +301,11 @@ void OpenLoopTimer0Edge(void)
         ET0 = 0;
         Pulse_time_flag = 0;
         open_loop_pulse_stage = 0;
-        TotalPulse_U++;
-        CurPulse++;
+        if (!normal_drain_active)
+        {
+            if (TotalPulse_U < 0xFFFFFFFEUL) TotalPulse_U++;
+            CurPulse++;
+        }
         ucDischangingDianJi_T2overflows = 0;
     }
 }

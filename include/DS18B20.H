@@ -3,6 +3,7 @@
 
 /* Single, externally powered DS18B20 on P3.7, with external DQ pull-up. */
 extern int ds18_temperature10;
+extern volatile uchar ds18_thermal_state;
 extern bit ds18_valid;
 extern volatile bit ds18_bus_busy;
 extern volatile uchar ds18_age_ticks;

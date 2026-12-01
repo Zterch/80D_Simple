@@ -12,7 +12,8 @@ void EngineeringNormalizePulses(void)
     uint requested = VP_PulseW;
     uchar maximum = 99;
     /* All engineering pulse fields use independent 50 us grids.
-     * Pulse_jiange is LOW time after the first pulse has ended.
+     * Pulse_jiange is first-rise to second-rise spacing. Invalid overlapping
+     * combinations remain editable but cannot enter Ready or emit pulses.
      */
     ValidateVPParams();
     if (requested < 50) requested = 50;

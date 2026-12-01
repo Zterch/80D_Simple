@@ -49,6 +49,25 @@ void ScreenRxByte(uchar value)
     if (rx_size != 9 || rx_frame[3] != 0x83 || rx_frame[6] != 1) return;
     vp = ((uint)rx_frame[4] << 8) | rx_frame[5];
     word_value = ((uint)rx_frame[7] << 8) | rx_frame[8];
+    if (!normal_flow_active && vp >= 0x10E0 && vp <= 0x10E6)
+    {
+        /* Native DGUS continuous 0/1 increments are repeat events. Screen
+         * values are not the engineering parameters themselves.
+         */
+        if (rinterrupt == rinterrupt_Yes) return;
+        switch ((uchar)(vp - 0x10E0))
+        {
+            case 0: key_val = 0x73; break;
+            case 1: key_val = 0x74; break;
+            case 2: key_val = 0x75; break;
+            case 3: key_val = 0x76; break;
+            case 4: key_val = 0x7A; break;
+            case 5: key_val = 0x80; break;
+            default: key_val = 0x84; break;
+        }
+        rbuf[8] = key_val; rinterrupt = rinterrupt_Yes;
+        return;
+    }
     if ((vp == UI_KEY || (!normal_flow_active && vp == 0x0050)) && rx_frame[7] == 0)
     {
         if (normal_flow_active && rx_frame[8] == 0x0C) normal_stop_requested = 1;

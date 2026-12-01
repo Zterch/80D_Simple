@@ -3,6 +3,7 @@
 sbit DQ = P3^7;
 
 int ds18_temperature10 = 0;
+volatile uchar ds18_thermal_state = 3; /* 0 normal, 1 <=5 C, 2 >35 C, 3 invalid */
 bit ds18_valid = 0;
 volatile bit ds18_bus_busy = 0;
 volatile uchar ds18_age_ticks = 255;
@@ -46,6 +47,7 @@ void DS18B20_GPIO_Init(void)
     P3MDOUT &= ~0x80;
     DQ = 1;
     ds18_temperature10 = 0;
+    ds18_thermal_state = 3;
     ds18_valid = 0;
     ds18_bus_busy = 0;
     ds18_age_ticks = 255;
@@ -170,6 +172,11 @@ static void DecodeScratchpad(void)
     }
     /* Signed 0.1 C, rounded to nearest tenth. */
     ds18_temperature10 = raw < 0 ? -((-raw * 10 + 8) / 16) : (raw * 10 + 8) / 16;
+    /* Publish one atomic byte for interrupt-side protection. C51 functions
+     * share local storage unless reentrant: never copy the 16-bit reading
+     * through a shared helper used by foreground and both pulse interrupts.
+     */
+    ds18_thermal_state = ds18_temperature10 <= 50 ? 1 : (ds18_temperature10 > 350 ? 2 : 0);
     temperature_HJ = ds18_temperature10 < 0 ? 0 : (uint)ds18_temperature10;
     ds18_error = 0;
     ds18_age_ticks = 0;

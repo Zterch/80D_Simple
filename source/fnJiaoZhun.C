@@ -1483,6 +1483,13 @@ uchar ZhunBei_JiaoZhun(void)
     open_loop_fault = 0;
     engineering_voltage_pending = 0;
     EngineeringNormalizePulses();
+    if (!OpenLoopTimingValid())
+    {
+        fnDischangVolt_OutPut_uiA(0);
+        fnDischangVolt_OutPut_uiB(0);
+        Update_IFO_Text("INTERVAL <= PW1", 15);
+        return 1;
+    }
     VP_Volt = engineering_test_voltage;
     CA = 1;
     CB = 0;

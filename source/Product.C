@@ -2,13 +2,17 @@
 
 #define PC_DUAL 0x4000
 #define PC_MODES 0x4040
+#define PC_CAL_MIGRATED 0x4050 /* one-time saved dual draft migration */
 #define PC_STATS 0x4080
-#define PC_PULSE_MAGIC 0xB525 /* interval is low time, not rising-edge spacing */
+#define PC_PULSE_MAGIC 0xB526 /* interval is first-rise to second-rise */
 #define PC_STATS_MAGIC 0x4C53
+#define PC_STATS_A 0x4100
+#define PC_STATS_B 0x4140
+#define PC_STATS_V2 0x5354
 #define SERVICE_COUNT 7842
 #define SERVICE_LIMIT 7844
 #define PC_SINGLE_CAL 0x5000 /* 99 direct slots, one per 50 us first width. */
-#define PC_PAIR_CAL 0x6000   /* 64 saved first/second/low-gap combinations. */
+#define PC_PAIR_CAL 0x6000   /* 64 saved first/second/rising-spacing combinations. */
 #define PC_PAIR_SLOTS 64
 #define PC_CAL_SIZE 20
 
@@ -22,6 +26,9 @@ volatile ulong product_actual_pulses = 0;
 static ulong boot_emission_ms;
 static bit maintenance_added;
 static bit stats_loaded;
+static uint stats_generation;
+static bit stats_write_failed;
+static uint xdata stats_words[11];
 static uint service_limit_edit;
 static bit store_failed;
 static volatile uint edit_pending_vp, edit_pending_value;
@@ -34,7 +41,9 @@ static uint xdata mode_cal[3][3]; /* K, B, Base, separate from engineering draft
 static uchar mode_cal_valid;
 
 static void RefreshCalibrations(void);
+static void MigrateSavedDual(void);
 static bit SaveCalibration(volatile uint xdata *values, bit paired);
+static void LoadStats(void);
 
 uchar ProductReadByte(uint address)
 {
@@ -126,13 +135,12 @@ uint ProductVoltage(uint energy, uchar paired)
 /* Header, words, XOR checksum, commit. Existing single-curve addresses stay
  * at 1000..1009; these new blocks do not overlap history at 12288..15487.
  */
-static bit ReadBlock(uint base, uint xdata *values, uchar count)
+static bit ReadBlock(uint base, volatile uint xdata *values, uchar count)
 {
     uchar i;
     uint magic = ReadWord(base);
     uint checksum = magic ^ count;
-    uint first;
-    if ((magic != 0xB524 && magic != PC_PULSE_MAGIC) ||
+    if ((magic != 0xB524 && magic != 0xB525 && magic != PC_PULSE_MAGIC) ||
         ProductReadByte(base + 3 + count * 2) != 0xA5) return 0;
     for (i = 0; i < count; i++)
     {
@@ -140,14 +148,10 @@ static bit ReadBlock(uint base, uint xdata *values, uchar count)
         checksum ^= values[i];
     }
     if (ProductReadByte(base + 2 + count * 2) != (uchar)(checksum ^ (checksum >> 8))) return 0;
-    if (magic == 0xB524)
-    {
-        /* Old saved blocks describe rising-edge separation. Convert once on
-         * load; the next explicit Save commits the new low-gap version.
-         */
-        first = values[count == 8 ? 1 : 3];
-        values[count - 1] = values[count - 1] > first ? values[count - 1] - first : 50;
-    }
+    /* Keep the numeric settings and archive keys across all three versions.
+     * The user explicitly corrected spacing semantics to rising-edge delay;
+     * do not silently add/subtract first width or invalidate saved matches.
+     */
     return 1;
 }
 
@@ -203,6 +207,8 @@ void ProductInit(void)
         product_actual_pulses = ProductReadLong(Address_TP_U_HH);
     }
     product_use_count = baoyang_jishu;
+    LoadStats();
+    MigrateSavedDual();
     RefreshCalibrations();
 }
 
@@ -274,18 +280,113 @@ bit ProductModeCalibrated(void)
 static bit SaveCalibration(volatile uint xdata *values, bit paired)
 {
     uint address;
-    if (!CalibrationMatch(values[1], paired ? values[6] : 0, paired ? values[7] : 0)) return 1;
+    /* Every explicitly saved curve is archived. Profile matching selects
+     * which record is active; save order must not decide whether it exists.
+     */
     address = CalibrationAddress(values[1], paired ? values[6] : 0, paired ? values[7] : 0, 1);
     if (!address) { store_failed = 1; return 0; }
     return SaveBlock(address, values, 8);
 }
 
+/* Previous firmware could save a valid dual draft before a custom profile
+ * matched it, leaving no archive. Import that saved draft once, without
+ * overwriting an existing calibration. Subsequent failed saves must never
+ * gain authority through a draft fallback after reboot.
+ */
+static void MigrateSavedDual(void)
+{
+    if (ProductReadByte(PC_CAL_MIGRATED) == 0xA6) return;
+    store_failed = 0;
+    if (ReadBlock(PC_DUAL, product_edit, 8) &&
+        product_edit[0] >= 1 && product_edit[0] <= 100 &&
+        product_edit[1] >= 50 && product_edit[1] <= 4950 && !(product_edit[1] % 50) &&
+        product_edit[2] <= 2000 && product_edit[3] <= 800 && product_edit[5] <= 500 &&
+        product_edit[6] >= 50 && product_edit[6] <= 2950 && !(product_edit[6] % 50) &&
+        product_edit[7] >= 50 && product_edit[7] <= 3000 && !(product_edit[7] % 50))
+    {
+        if (!CalibrationAddress(product_edit[1], product_edit[6], product_edit[7], 0))
+            SaveCalibration(product_edit, 1);
+    }
+    if (!store_failed) ProductWriteByte(PC_CAL_MIGRATED, 0xA6);
+}
+
+static uint StatsCrc(uint crc, uint word)
+{
+    uchar i;
+    crc ^= word;
+    for (i = 0; i < 16; i++) crc = (crc & 1) ? (crc >> 1) ^ 0xA001 : crc >> 1;
+    return crc;
+}
+
+static bit ReadStats(uint base)
+{
+    uchar i;
+    uint crc = PC_STATS_V2;
+    if (ReadWord(base) != PC_STATS_V2 || ProductReadByte(base + 26) != 0xA5) return 0;
+    for (i = 0; i < 11; i++)
+    {
+        stats_words[i] = ReadWord(base + 2 + (uint)i * 2);
+        crc = StatsCrc(crc, stats_words[i]);
+    }
+    return crc == ReadWord(base + 24) && stats_words[9] < 1000 && stats_words[10] != 0xFFFF;
+}
+
+static void LoadStats(void)
+{
+    uint generation_a = 0;
+    bit valid_a = ReadStats(PC_STATS_A);
+    bit valid_b;
+    if (valid_a) generation_a = stats_words[0];
+    valid_b = ReadStats(PC_STATS_B);
+    if (valid_a && (!valid_b || (uint)(generation_a - stats_words[0]) < 0x8000))
+        valid_b = ReadStats(PC_STATS_A);
+    if (valid_b)
+    {
+        stats_generation = stats_words[0];
+        TotalPulse_U = ((ulong)stats_words[1] << 16) | stats_words[2];
+        product_actual_pulses = ((ulong)stats_words[3] << 16) | stats_words[4];
+        TotalJoule_U = ((ulong)stats_words[5] << 16) | stats_words[6];
+        product_total_seconds = ((ulong)stats_words[7] << 16) | stats_words[8];
+        emission_remainder_ms = stats_words[9];
+        /* The dedicated service word remains authoritative after an explicit clear. */
+    }
+    else
+    {
+        stats_generation = 0; emission_remainder_ms = 0;
+        /* Erased/near-erased old counters must not become a displayed maximum
+         * or wrap to zero on the first new pulse. Valid older totals survive.
+         */
+        if (TotalPulse_U >= 0xFFFFFF00UL) TotalPulse_U = 0;
+        if (product_actual_pulses >= 0xFFFFFF00UL) product_actual_pulses = 0;
+        if (TotalJoule_U >= 0xFFFFFF00UL) TotalJoule_U = 0;
+        if (product_total_seconds >= 0xFFFFFF00UL) product_total_seconds = 0;
+    }
+}
+
 static void SaveStats(void)
 {
-    ProductWriteLong(PC_STATS + 2, product_total_seconds);
-    ProductWriteLong(PC_STATS + 6, product_use_count);
-    ProductWriteLong(PC_STATS + 10, product_actual_pulses);
-    WriteWord(PC_STATS, PC_STATS_MAGIC);
+    uchar i;
+    uint base, crc = PC_STATS_V2;
+    uint next = stats_generation + 1;
+    base = (next & 1) ? PC_STATS_A : PC_STATS_B;
+    stats_words[0] = next;
+    stats_words[1] = (uint)(TotalPulse_U >> 16); stats_words[2] = (uint)TotalPulse_U;
+    stats_words[3] = (uint)(product_actual_pulses >> 16); stats_words[4] = (uint)product_actual_pulses;
+    stats_words[5] = (uint)(TotalJoule_U >> 16); stats_words[6] = (uint)TotalJoule_U;
+    stats_words[7] = (uint)(product_total_seconds >> 16); stats_words[8] = (uint)product_total_seconds;
+    stats_words[9] = emission_remainder_ms; stats_words[10] = baoyang_jishu;
+    store_failed = 0;
+    ProductWriteByte(base + 26, 0);
+    WriteWord(base, PC_STATS_V2);
+    for (i = 0; i < 11; i++)
+    {
+        WriteWord(base + 2 + (uint)i * 2, stats_words[i]);
+        crc = StatsCrc(crc, stats_words[i]);
+    }
+    WriteWord(base + 24, crc);
+    if (!store_failed) ProductWriteByte(base + 26, 0xA5);
+    if (!store_failed) stats_generation = next;
+    stats_write_failed = store_failed;
 }
 
 void ProductStatsBoot(void)
@@ -306,20 +407,27 @@ bit ProductMaintenanceDue(void)
 void ProductRecord(ulong groups, uchar frequency)
 {
     ulong duration;
-    if (!groups || !frequency) { SaveStats(); return; }
-    duration = groups / frequency * 1000UL + (groups % frequency) * 1000UL / frequency;
+    bit count_failed = 0;
+    duration = !groups || !frequency ? 0 :
+        groups / frequency * 1000UL + (groups % frequency) * 1000UL / frequency;
     emission_remainder_ms += (uint)(duration % 1000UL);
     product_total_seconds += duration / 1000UL + emission_remainder_ms / 1000;
     emission_remainder_ms %= 1000;
     if (!maintenance_added) boot_emission_ms += duration;
     if (!maintenance_added && boot_emission_ms >= 300000UL)
     {
-        maintenance_added = 1;
-        if (baoyang_jishu < 65534) baoyang_jishu++;
-        WriteWord(SERVICE_COUNT, baoyang_jishu);
-        product_use_count = baoyang_jishu;
+        store_failed = 0;
+        WriteWord(SERVICE_COUNT, baoyang_jishu < 65534 ? baoyang_jishu + 1 : baoyang_jishu);
+        if (!store_failed)
+        {
+            maintenance_added = 1;
+            if (baoyang_jishu < 65534) baoyang_jishu++;
+            product_use_count = baoyang_jishu;
+        }
+        else count_failed = 1;
     }
     SaveStats();
+    if (count_failed) stats_write_failed = 1;
 }
 
 void ProductSelectMode(uchar mode)
@@ -582,19 +690,22 @@ void ProductPasswordPage(void)
 
 uchar ProductMetrics(uchar return_page)
 {
+    /* All totals are sampled after the caller stopped the pulse interrupts. */
     change_picture(UI_METRICS);
     UiLong(0x3200, product_actual_pulses);
     UiLong(0x3202, TotalJoule_U); /* 0.1 J, nominal */
     UiLong(0x3204, product_total_seconds); /* seconds, cumulative */
     UiLong(0x3206, baoyang_jishu); /* Same persisted count as engineering service. */
     UiWord(0x3208, ProductMaintenanceDue());
+    UiWord(0x3209, stats_write_failed);
+    UiText(0x3220, stats_write_failed ? "\xCD\xB3\xBC\xC6\xB1\xA3\xB4\xE6\xCA\xA7\xB0\xDC" : "", 16);
     while (1)
     {
         if (rinterrupt != rinterrupt_Yes) continue;
         rinterrupt = rinterrupt_No;
         if (key_val == 0xD6) return UI_PWD;
         if (key_val == 0x20 || key_val == 0xA2) break;
-        if (key_val == 0x21) UiText(0x3220, "SERVICE IN ENG", 16);
+        if (key_val == 0x21) UiText(0x3220, "\xC7\xEB\xBD\xF8\xC8\xEB\xB9\xA4\xB3\xCC\xB1\xA3\xD1\xF8", 16);
     }
     change_picture(return_page);
     return return_page;

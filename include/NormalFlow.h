@@ -10,6 +10,11 @@
 #define NF_WATER_LEVEL  6
 #define NF_SIMMER       7
 #define NF_RIGHT_PEDAL  8
+#define NF_SIMMER_OFF   9
+#define NF_SIMMER_RUN  10
+#define NF_TEMP_HIGH   11
+#define NF_TEMP_SENSOR 12
+#define NF_PULSE_TIMING 13
 
 /* Dedicated normal-flow history, outside legacy history and VP=1000..1009. */
 #define NF_HISTORY_META 12272
@@ -21,6 +26,12 @@ extern volatile bit normal_flow_active;
 extern volatile uchar normal_flow_fault;
 extern volatile uchar normal_flow_state; /* 0 standby, 1 prepare, 2 pedal run */
 extern volatile bit normal_stop_requested;
+extern bit normal_selftest_pending;
+extern volatile bit normal_parameters_pending;
+extern volatile bit normal_drain_active;
+extern volatile uchar normal_drain_emitted;
+void OpenLoopStartDrain(void);
+bit OpenLoopTimingValid(void);
 void NormalFlowInit(void);
 uchar NormalFlowStandby(void);
 uchar NormalFlowReady(void);
