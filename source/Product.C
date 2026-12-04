@@ -11,13 +11,23 @@
 #define PC_STATS_V2 0x5354
 #define SERVICE_COUNT 7842
 #define SERVICE_LIMIT 7844
-#define PC_SINGLE_CAL 0x5000 /* 99 direct slots, one per 50 us first width. */
-#define PC_PAIR_CAL 0x6000   /* 64 saved first/second/rising-spacing combinations. */
-#define PC_PAIR_SLOTS 64
+#define PC_SINGLE_CAL 0x8000 /*99widths x13frequencies x20bytes. */
+#define PC_SINGLE_SIZE 25740U
+#define PC_SINGLE_MAGIC 0xB528
+#define PC_SINGLE_DRAFT 0x4240 /* Six editor words plus frequency. */
+#define PC_PAIR_CAL 0x6800 /* Frequency-tagged records; legacy0x6000 kept intact. */
+#define PC_PAIR_MAGIC 0xB527
+#define PC_DUAL_DRAFT 0x4200 /* Nine-word draft includes committed frequency. */
+#define PC_PAIR_SLOTS 128
 #define PC_CAL_SIZE 20
 
 uchar product_mode = MODE_FRAGMENT;
 uint xdata double_curve[8];
+uchar double_curve_frequency = 8;
+uchar single_curve_frequency = 8;
+static uint edit_frequency = 8;
+static uchar calibration_frequency = 8;
+static bit edit_record_found;
 uint xdata mode_widths[6];
 ulong product_total_seconds = 0;
 static uint emission_remainder_ms;
@@ -28,6 +38,8 @@ static bit maintenance_added;
 static bit stats_loaded;
 static uint stats_generation;
 static bit stats_write_failed;
+bit product_defer_records = 0;
+static bit stats_deferred, service_deferred;
 static uint xdata stats_words[11];
 static uint service_limit_edit;
 static bit store_failed;
@@ -36,12 +48,11 @@ static volatile bit edit_pending;
 volatile uchar product_edit_page = 0;
 volatile bit product_edit_dirty = 0;
 volatile uint xdata product_edit[8];
-static uint xdata cal_work[8];
-static uint xdata mode_cal[3][3]; /* K, B, Base, separate from engineering drafts. */
-static uchar mode_cal_valid;
+static uint xdata cal_work[9];
+static uint xdata mode_cal[3][13][3]; /* K, B, Base, separate from engineering drafts. */
+static uint mode_cal_valid[3];
 
 static void RefreshCalibrations(void);
-static void MigrateSavedDual(void);
 static bit SaveCalibration(volatile uint xdata *values, bit paired);
 static void LoadStats(void);
 
@@ -140,7 +151,7 @@ static bit ReadBlock(uint base, volatile uint xdata *values, uchar count)
     uchar i;
     uint magic = ReadWord(base);
     uint checksum = magic ^ count;
-    if ((magic != 0xB524 && magic != 0xB525 && magic != PC_PULSE_MAGIC) ||
+    if ((magic != 0xB524 && magic != 0xB525 && magic != PC_PULSE_MAGIC && magic != PC_PAIR_MAGIC && magic != PC_SINGLE_MAGIC) ||
         ProductReadByte(base + 3 + count * 2) != 0xA5) return 0;
     for (i = 0; i < count; i++)
     {
@@ -158,9 +169,11 @@ static bit ReadBlock(uint base, volatile uint xdata *values, uchar count)
 static bit SaveBlock(uint base, volatile uint xdata *values, uchar count)
 {
     uchar i;
-    uint checksum = PC_PULSE_MAGIC ^ count;
+    uint magic = base >= PC_SINGLE_CAL && base < PC_SINGLE_CAL + PC_SINGLE_SIZE ? PC_SINGLE_MAGIC :
+        (base >= PC_PAIR_CAL && base < PC_PAIR_CAL + PC_PAIR_SLOTS * PC_CAL_SIZE ? PC_PAIR_MAGIC : PC_PULSE_MAGIC);
+    uint checksum = magic ^ count;
     ProductWriteByte(base + 3 + count * 2, 0);
-    WriteWord(base, PC_PULSE_MAGIC);
+    WriteWord(base, magic);
     for (i = 0; i < count; i++)
     {
         WriteWord(base + 2 + i * 2, values[i]);
@@ -173,6 +186,7 @@ static bit SaveBlock(uint base, volatile uint xdata *values, uchar count)
 
 void ProductInit(void)
 {
+    uchar i;
     double_curve[0] = 10; double_curve[1] = 500;
     double_curve[2] = VP_K; double_curve[3] = VP_B;
     double_curve[4] = 0; double_curve[5] = VP_Base;
@@ -182,6 +196,12 @@ void ProductInit(void)
         double_curve[0] = 10; double_curve[1] = 500; double_curve[2] = VP_K;
         double_curve[3] = VP_B; double_curve[5] = VP_Base;
         double_curve[6] = 500; double_curve[7] = 1800;
+    }
+    double_curve_frequency = 8;
+    if (ReadBlock(PC_DUAL_DRAFT, cal_work, 9) && cal_work[8] >= 3 && cal_work[8] <= 15)
+    {
+        for (i = 0; i < 8; i++) double_curve[i] = cal_work[i];
+        double_curve_frequency = (uchar)cal_work[8];
     }
     NormalizeDual();
     TotalPulse_U = ProductReadLong(Address_TP_U_HH);
@@ -206,9 +226,16 @@ void ProductInit(void)
         product_total_seconds = 0;
         product_actual_pulses = ProductReadLong(Address_TP_U_HH);
     }
+    single_curve_frequency = 8;
+    if (ReadBlock(PC_SINGLE_DRAFT, cal_work, 7) && cal_work[6] >= 8 && cal_work[6] <= 20)
+    {
+        VP_Energy = cal_work[0]; VP_PulseW = cal_work[1]; VP_K = cal_work[2];
+        VP_B = cal_work[3]; VP_Base = cal_work[5];
+        single_curve_frequency = (uchar)cal_work[6];
+        ValidateVPParams();
+    }
     product_use_count = baoyang_jishu;
     LoadStats();
-    MigrateSavedDual();
     RefreshCalibrations();
 }
 
@@ -225,15 +252,21 @@ static uint CalibrationAddress(uint first, uint second, uint gap, bit allocate)
 {
     uchar i;
     uint address, empty = 0;
-    if (!second) return PC_SINGLE_CAL + (first / 50 - 1) * PC_CAL_SIZE;
+    if (!second)
+    {
+        if (first < 50 || first > 4950 || first % 50 ||
+            calibration_frequency < 8 || calibration_frequency > 20) return 0;
+        address = PC_SINGLE_CAL + ((first / 50 - 1) * 13 + calibration_frequency - 8) * PC_CAL_SIZE;
+        return allocate || ReadWord(address) == PC_SINGLE_MAGIC ? address : 0;
+    }
     for (i = 0; i < PC_PAIR_SLOTS; i++)
     {
         address = PC_PAIR_CAL + (uint)i * PC_CAL_SIZE;
-        if (!ReadBlock(address, cal_work, 8))
+        if (ReadWord(address) != PC_PAIR_MAGIC || !ReadBlock(address, cal_work, 8))
         {
             if (!empty) empty = address;
         }
-        else if (cal_work[1] == first && cal_work[6] == second && cal_work[7] == gap)
+        else if (cal_work[1] == first && cal_work[6] == second && cal_work[7] == gap && cal_work[4] == calibration_frequency)
             return address;
     }
     return allocate ? empty : 0;
@@ -244,70 +277,74 @@ static bit ReadCalibration(uint first, uint second, uint gap)
     uint address = CalibrationAddress(first, second, gap, 0);
     if (!address || !ReadBlock(address, cal_work, 8)) return 0;
     return cal_work[1] == first && cal_work[6] == second && cal_work[7] == gap &&
+        cal_work[4] == calibration_frequency &&
         cal_work[0] >= 1 && cal_work[0] <= 100 && cal_work[2] <= 2000 &&
         cal_work[3] <= 800 && cal_work[5] <= 500;
 }
 
 static void RefreshCalibrations(void)
 {
-    uchar mode;
-    mode_cal_valid = 0;
-    for (mode = 0; mode < 3; mode++)
+    uchar mode, slot;
+    uint address;
+    for (mode = 0; mode < 3; mode++) mode_cal_valid[mode] = 0;
+    for (mode = 0; mode < 2; mode++)
+        for (slot = 0; slot < 13; slot++)
+        {
+            calibration_frequency = slot + 8;
+            if (!ReadCalibration(mode_widths[mode], 0, 0)) continue;
+            mode_cal[mode][slot][0] = cal_work[2]; mode_cal[mode][slot][1] = cal_work[3];
+            mode_cal[mode][slot][2] = cal_work[5]; mode_cal_valid[mode] |= 1U << slot;
+        }
+    /* Cache current custom paired tuple for all13frequencies in one scan. */
+    for (slot = 0; slot < PC_PAIR_SLOTS; slot++)
     {
-        if (!ReadCalibration(mode == MODE_POPCORN ? mode_widths[3] : mode_widths[mode],
-             mode == MODE_POPCORN ? mode_widths[4] : 0,
-             mode == MODE_POPCORN ? mode_widths[5] : 0)) continue;
-        mode_cal[mode][0] = cal_work[2]; mode_cal[mode][1] = cal_work[3];
-        mode_cal[mode][2] = cal_work[5];
-        mode_cal_valid |= 1 << mode;
+        address = PC_PAIR_CAL + (uint)slot * PC_CAL_SIZE;
+        if (ReadWord(address) != PC_PAIR_MAGIC || !ReadBlock(address, cal_work, 8) ||
+            cal_work[4] < 3 || cal_work[4] > 15 || cal_work[1] != mode_widths[3] ||
+            cal_work[6] != mode_widths[4] || cal_work[7] != mode_widths[5] ||
+            !cal_work[0] || cal_work[0] > 100 || cal_work[2] > 2000 ||
+            cal_work[3] > 800 || cal_work[5] > 500) continue;
+        address = cal_work[4] - 3;
+        mode_cal[2][address][0] = cal_work[2]; mode_cal[2][address][1] = cal_work[3];
+        mode_cal[2][address][2] = cal_work[5]; mode_cal_valid[2] |= 1U << address;
     }
+}
+
+static uchar ModeSlot(void)
+{
+    uchar minimum = product_mode == MODE_POPCORN ? 3 : 8;
+    return SetFrequency >= minimum && SetFrequency < minimum + 13 ? SetFrequency - minimum : 13;
 }
 
 uint ProductUserVoltage(uint energy)
 {
+    uchar slot = ModeSlot();
     ulong result;
-    if (!(mode_cal_valid & (1 << product_mode))) return 0;
-    result = (ulong)mode_cal[product_mode][0] * energy / 100UL +
-             mode_cal[product_mode][1] + mode_cal[product_mode][2];
+    if (!(mode_cal_valid[product_mode] & (1U << slot))) return 0;
+    result = (ulong)mode_cal[product_mode][slot][0] * energy / 100UL +
+             mode_cal[product_mode][slot][1] + mode_cal[product_mode][slot][2];
     return result > 800UL ? 800 : (uint)result;
 }
 
 bit ProductModeCalibrated(void)
 {
-    return (mode_cal_valid & (1 << product_mode)) != 0;
+    return (mode_cal_valid[product_mode] & (1U << ModeSlot())) != 0;
 }
 
 static bit SaveCalibration(volatile uint xdata *values, bit paired)
 {
+    uchar i;
     uint address;
-    /* Every explicitly saved curve is archived. Profile matching selects
-     * which record is active; save order must not decide whether it exists.
-     */
+    calibration_frequency = (uchar)edit_frequency;
     address = CalibrationAddress(values[1], paired ? values[6] : 0, paired ? values[7] : 0, 1);
     if (!address) { store_failed = 1; return 0; }
-    return SaveBlock(address, values, 8);
-}
-
-/* Previous firmware could save a valid dual draft before a custom profile
- * matched it, leaving no archive. Import that saved draft once, without
- * overwriting an existing calibration. Subsequent failed saves must never
- * gain authority through a draft fallback after reboot.
- */
-static void MigrateSavedDual(void)
-{
-    if (ProductReadByte(PC_CAL_MIGRATED) == 0xA6) return;
-    store_failed = 0;
-    if (ReadBlock(PC_DUAL, product_edit, 8) &&
-        product_edit[0] >= 1 && product_edit[0] <= 100 &&
-        product_edit[1] >= 50 && product_edit[1] <= 4950 && !(product_edit[1] % 50) &&
-        product_edit[2] <= 2000 && product_edit[3] <= 800 && product_edit[5] <= 500 &&
-        product_edit[6] >= 50 && product_edit[6] <= 2950 && !(product_edit[6] % 50) &&
-        product_edit[7] >= 50 && product_edit[7] <= 3000 && !(product_edit[7] % 50))
-    {
-        if (!CalibrationAddress(product_edit[1], product_edit[6], product_edit[7], 0))
-            SaveCalibration(product_edit, 1);
-    }
-    if (!store_failed) ProductWriteByte(PC_CAL_MIGRATED, 0xA6);
+    /* Computed voltage is derived, so its archive word holds the frequency.
+     * This keeps a complete tagged calibration in just20bytes.
+     */
+    for (i = 0; i < 8; i++) cal_work[i] = values[i];
+    cal_work[4] = edit_frequency;
+    if (!paired) { cal_work[6] = 0; cal_work[7] = 0; }
+    return SaveBlock(address, cal_work, 8);
 }
 
 static uint StatsCrc(uint crc, uint word)
@@ -368,6 +405,7 @@ static void SaveStats(void)
     uchar i;
     uint base, crc = PC_STATS_V2;
     uint next = stats_generation + 1;
+    if (product_defer_records) { stats_deferred = 1; return; }
     base = (next & 1) ? PC_STATS_A : PC_STATS_B;
     stats_words[0] = next;
     stats_words[1] = (uint)(TotalPulse_U >> 16); stats_words[2] = (uint)TotalPulse_U;
@@ -385,7 +423,7 @@ static void SaveStats(void)
     }
     WriteWord(base + 24, crc);
     if (!store_failed) ProductWriteByte(base + 26, 0xA5);
-    if (!store_failed) stats_generation = next;
+    if (!store_failed) { stats_generation = next; stats_deferred = 0; }
     stats_write_failed = store_failed;
 }
 
@@ -417,7 +455,8 @@ void ProductRecord(ulong groups, uchar frequency)
     if (!maintenance_added && boot_emission_ms >= 300000UL)
     {
         store_failed = 0;
-        WriteWord(SERVICE_COUNT, baoyang_jishu < 65534 ? baoyang_jishu + 1 : baoyang_jishu);
+        if (product_defer_records) service_deferred = 1;
+        else WriteWord(SERVICE_COUNT, baoyang_jishu < 65534 ? baoyang_jishu + 1 : baoyang_jishu);
         if (!store_failed)
         {
             maintenance_added = 1;
@@ -428,6 +467,22 @@ void ProductRecord(ulong groups, uchar frequency)
     }
     SaveStats();
     if (count_failed) stats_write_failed = 1;
+}
+
+/* Caller must stop pulse timers before performing slow EEPROM writes. */
+void ProductFlushRecords(void)
+{
+    bit failed = 0;
+    product_defer_records = 0;
+    if (service_deferred)
+    {
+        store_failed = 0;
+        WriteWord(SERVICE_COUNT, baoyang_jishu);
+        if (!store_failed) service_deferred = 0;
+        else failed = 1;
+    }
+    if (stats_deferred) SaveStats();
+    if (failed) stats_write_failed = 1;
 }
 
 void ProductSelectMode(uchar mode)
@@ -448,8 +503,8 @@ void ProductPreparePulseParams(void)
 
 void ProductEditWord(uint vp, uint value)
 {
-    if ((product_edit_page == UI_SINGLE_CURVE && vp >= 0x1040 && vp <= 0x1045 && vp != 0x1044) ||
-        (product_edit_page == UI_DOUBLE_CURVE && vp >= 0x1080 && vp <= 0x1087 && vp != 0x1084) ||
+    if ((product_edit_page == UI_SINGLE_CURVE && ((vp >= 0x1040 && vp <= 0x1045 && vp != 0x1044) || vp == 0x104B)) ||
+        (product_edit_page == UI_DOUBLE_CURVE && vp >= 0x1080 && vp <= 0x1088 && vp != 0x1084) ||
         (product_edit_page == UI_PROFILES && vp >= 0x10A0 && vp <= 0x10A5))
     {
         /* ISR publishes a whole word; foreground alone edits/validates buffers. */
@@ -468,11 +523,13 @@ static void RecallCalibration(uchar page)
         product_edit[6] = Width(product_edit[6], 50, 2950);
         product_edit[7] = Width(product_edit[7], 50, 3000);
     }
-    if (CalibrationMatch(product_edit[1], page == UI_DOUBLE_CURVE ? product_edit[6] : 0,
-         page == UI_DOUBLE_CURVE ? product_edit[7] : 0) &&
+    calibration_frequency = (uchar)edit_frequency;
+    edit_record_found = 0;
+    if ((page == UI_SINGLE_CURVE || CalibrationMatch(product_edit[1], product_edit[6], product_edit[7])) &&
         ReadCalibration(product_edit[1], page == UI_DOUBLE_CURVE ? product_edit[6] : 0,
          page == UI_DOUBLE_CURVE ? product_edit[7] : 0))
     {
+        edit_record_found = 1;
         product_edit[0] = cal_work[0]; product_edit[2] = cal_work[2];
         product_edit[3] = cal_work[3]; product_edit[5] = cal_work[5];
     }
@@ -489,8 +546,23 @@ static void ApplyEdit(void)
     value = edit_pending_value;
     edit_pending = 0;
     ES0 = serial_enabled;
+    if (vp == 0x1088 || vp == 0x104B)
+    {
+        base = vp == 0x104B ? 8 : 3;
+        if (value < base) value = base;
+        if (value > base + 12) value = base + 12;
+        if (edit_frequency == value) return;
+        edit_frequency = value;
+        product_edit_dirty = 1;
+        RecallCalibration(product_edit_page);
+        return;
+    }
     base = product_edit_page == UI_SINGLE_CURVE ? 0x1040 :
         (product_edit_page == UI_DOUBLE_CURVE ? 0x1080 : 0x10A0);
+    /* Re-uploading an unchanged time field must not recall old coefficients
+     * over a newly edited K/B/Base. Recall only an actual key change.
+     */
+    if (product_edit[vp - base] == value) return;
     product_edit[vp - base] = value;
     product_edit_dirty = 1;
     /* Only key changes trigger recall; coefficient edits remain editable. */
@@ -505,6 +577,12 @@ static void EditorDisplay(uchar page)
     uint vp = page == UI_SINGLE_CURVE ? 0x1040 : (page == UI_DOUBLE_CURVE ? 0x1080 : 0x10A0);
     uchar count = page == UI_DOUBLE_CURVE ? 8 : 6;
     for (i = 0; i < count; i++) UiWord(vp + i, product_edit[i]);
+    if (page == UI_DOUBLE_CURVE || page == UI_SINGLE_CURVE)
+    {
+        UiWord(page == UI_DOUBLE_CURVE ? 0x1088 : 0x104B, edit_frequency);
+        if (!edit_record_found)
+            UiText(page == UI_SINGLE_CURVE ? 0x1046 : 0x10CF, "NO CURVE", page == UI_SINGLE_CURVE ? 10 : 16);
+    }
 }
 
 static void EditorValidate(uchar page)
@@ -577,7 +655,9 @@ EditorEnter:
             product_edit[2] = VP_K; product_edit[3] = VP_B;
             product_edit[4] = CalcVPVoltage(); product_edit[5] = VP_Base;
             product_edit[6] = 0; product_edit[7] = 0;
+            edit_frequency = single_curve_frequency;
         }
+        if (page == UI_DOUBLE_CURVE) edit_frequency = double_curve_frequency;
         RecallCalibration(page);
         EditorValidate(page);
         if (page == UI_SINGLE_CURVE) SingleEditorSync();
@@ -631,14 +711,28 @@ EditorEnter:
                     WriteWord(address, product_edit[i]); address += 2;
                 }
                 if (!store_failed) SaveCalibration(product_edit, 0);
+                if (!store_failed)
+                {
+                    for (i = 0; i < 6; i++) cal_work[i] = product_edit[i];
+                    cal_work[6] = edit_frequency;
+                    SaveBlock(PC_SINGLE_DRAFT, cal_work, 7);
+                    if (!store_failed) single_curve_frequency = (uchar)edit_frequency;
+                }
                 EditorDisplay(page);
             }
             else
             {
                 EditorValidate(page);
                 count = page == UI_DOUBLE_CURVE ? 8 : 6;
-                SaveBlock(page == UI_DOUBLE_CURVE ? PC_DUAL : PC_MODES, product_edit, count);
-                if (page == UI_DOUBLE_CURVE && !store_failed) SaveCalibration(product_edit, 1);
+                if (page == UI_PROFILES) SaveBlock(PC_MODES, product_edit, count);
+                else SaveCalibration(product_edit, 1);
+                if (page == UI_DOUBLE_CURVE && !store_failed)
+                {
+                    for (i = 0; i < 8; i++) cal_work[i] = product_edit[i];
+                    cal_work[8] = edit_frequency;
+                    SaveBlock(PC_DUAL_DRAFT, cal_work, 9);
+                    if (!store_failed) double_curve_frequency = (uchar)edit_frequency;
+                }
                 if (!store_failed)
                     for (i = 0; i < count; i++)
                     {
@@ -647,7 +741,7 @@ EditorEnter:
                     }
                 EditorDisplay(page);
             }
-            if (!store_failed) RefreshCalibrations();
+            if (!store_failed) { edit_record_found = 1; RefreshCalibrations(); }
             UiText(0x10CF, store_failed ? "SAVE FAILED" : "SAVE OK", 16);
             if (page == UI_SINGLE_CURVE) UiText(0x1046, store_failed ? "SAVE FAIL" : "SAVE OK", 10);
         }
@@ -701,6 +795,7 @@ uchar ProductMetrics(uchar return_page)
     UiText(0x3220, stats_write_failed ? "\xCD\xB3\xBC\xC6\xB1\xA3\xB4\xE6\xCA\xA7\xB0\xDC" : "", 16);
     while (1)
     {
+        if (normal_flow_active) NormalFlowMetricsService();
         if (rinterrupt != rinterrupt_Yes) continue;
         rinterrupt = rinterrupt_No;
         if (key_val == 0xD6) return UI_PWD;

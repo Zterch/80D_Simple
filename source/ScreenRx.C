@@ -85,11 +85,11 @@ void ScreenRxByte(uchar value)
         aim_key_val = rx_frame[8];
         rinterrupt_ld = rinterrupt_Yes;
     }
-    else if ((vp >= 0x1080 && vp <= 0x1087) || (vp >= 0x10A0 && vp <= 0x10A5))
+    else if ((vp >= 0x1080 && vp <= 0x1088) || (vp >= 0x10A0 && vp <= 0x10A5))
     {
         if (!normal_flow_active) ProductEditWord(vp, word_value);
     }
-    else if (vp >= 0x1040 && vp <= 0x1045)
+    else if ((vp >= 0x1040 && vp <= 0x1045) || vp == 0x104B)
     {
         if (!normal_flow_active) ProductEditWord(vp, word_value);
     }

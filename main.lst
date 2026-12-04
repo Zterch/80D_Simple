@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   MAIN                                                              12/01/2026 20:51:07 PAGE 1   
+C51 COMPILER V9.60.0.0   MAIN                                                              12/03/2026 14:52:43 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE MAIN
@@ -62,7 +62,7 @@ line level    source
   52   1        Initialize();                    // ³õÊ¼»¯Ó²¼þÍâÉè
   53   1      
   54   1        /* Normal pulse widths come from the saved mode profiles. */
-C51 COMPILER V9.60.0.0   MAIN                                                              12/01/2026 20:51:07 PAGE 2   
+C51 COMPILER V9.60.0.0   MAIN                                                              12/03/2026 14:52:43 PAGE 2   
 
   55   1        long_short_pluse_flag = 0;
   56   1        
@@ -126,7 +126,7 @@ line level    source
  114   5                SetFrequency=pinlv_temp;
  115   5                 SetEnergy_left=nengliang_left_temp;
  116   5                 SetEnergy_right=0;
-C51 COMPILER V9.60.0.0   MAIN                                                              12/01/2026 20:51:07 PAGE 3   
+C51 COMPILER V9.60.0.0   MAIN                                                              12/03/2026 14:52:43 PAGE 3   
 
  117   5                 change_picture(UI_MAIN);
  118   5                 return 1;
@@ -188,43 +188,44 @@ line level    source
  174          
  175          uchar Information(void)
  176          {
- 177   1          NormalFlowStop();
+ 177   1          NormalFlowHoldStop();
  178   1          if (ProductMetrics(UI_MAIN) == UI_PWD)
-C51 COMPILER V9.60.0.0   MAIN                                                              12/01/2026 20:51:07 PAGE 4   
+C51 COMPILER V9.60.0.0   MAIN                                                              12/03/2026 14:52:43 PAGE 4   
 
  179   1          {
- 180   2              normal_flow_active = 0;
- 181   2              ADC0_Init();
- 182   2              ProductPasswordPage();
- 183   2              test1_6function();
- 184   2              NormalFlowStop();
- 185   2              normal_flow_active = 1;
- 186   2              ProductSelectMode(product_mode);
- 187   2              change_picture(UI_MAIN);
- 188   2          }
- 189   1          return 1;
- 190   1      }
- 191          
+ 180   2              NormalFlowStop();
+ 181   2              normal_flow_active = 0;
+ 182   2              ADC0_Init();
+ 183   2              ProductPasswordPage();
+ 184   2              test1_6function();
+ 185   2              NormalFlowStop();
+ 186   2              normal_flow_active = 1;
+ 187   2              ProductSelectMode(product_mode);
+ 188   2              change_picture(UI_MAIN);
+ 189   2          }
+ 190   1          return 1;
+ 191   1      }
  192          
  193          
  194          
- 195          /*0--½øÈë´ý»ú¡¢1--·µ»ØÉè²Î*/
- 196          uchar DaiJi(void)
- 197          {
- 198   1          return NormalFlowStandby();
- 199   1      }
- 200          
+ 195          
+ 196          /*0--½øÈë´ý»ú¡¢1--·µ»ØÉè²Î*/
+ 197          uchar DaiJi(void)
+ 198          {
+ 199   1          return NormalFlowStandby();
+ 200   1      }
  201          
  202          
- 203          uchar ZhunBei(void)
- 204          {
- 205   1          return NormalFlowReady();
- 206   1      }
- 207          
+ 203          
+ 204          uchar ZhunBei(void)
+ 205          {
+ 206   1          return NormalFlowReady();
+ 207   1      }
  208          
- 209          /*timecount++;//50us¼ÓÒ»£¬tf0Òç³ö20´ÎÎª1ms£»counterµ¥Î»ÊÇms£¬µç»úÖÜÆÚµÄ4·ÖÖ®Ò»Ê±¼ä£S;count1msÊµ¼ÊÉÏÊÇ50us¼
+ 209          
+ 210          /*timecount++;//50us¼ÓÒ»£¬tf0Òç³ö20´ÎÎª1ms£»counterµ¥Î»ÊÇms£¬µç»úÖÜÆÚµÄ4·ÖÖ®Ò»Ê±¼ä£S;count1msÊµ¼ÊÉÏÊÇ50us¼
              -Ó1£¬´Ó·ÅµçË²¼ä¿ªÊ¼¼Ó*/
- 210          #if 0
+ 211          #if 0
               void T0_int (void) interrupt 1
               {
                   TR0=0;
@@ -253,9 +254,9 @@ line level    source
                                       
                     } 
                   }else{   //µ¥Âö³åÄ£Ê½
-                    if(Pulse_time_flag==1&&count50us==Pulse_time) {   //µÚÒ»¸öÂö³åµÄ·ÅµçÑÓÊ±µÄ·ÅµçºóÑØ
-C51 COMPILER V9.60.0.0   MAIN                                                              12/01/2026 20:51:07 PAGE 5   
+C51 COMPILER V9.60.0.0   MAIN                                                              12/03/2026 14:52:43 PAGE 5   
 
+                    if(Pulse_time_flag==1&&count50us==Pulse_time) {   //µÚÒ»¸öÂö³åµÄ·ÅµçÑÓÊ±µÄ·ÅµçºóÑØ
                       PULSE = 0;            //·ÅµçÍ£Ö¹
                       Pulse_time_flag=0;        //Çå³ý·Åµç±êÖ¾
                       TotalPulse_U++;/*12us*/
@@ -267,186 +268,185 @@ line level    source
               
               }
               #endif
- 251          
- 252          void T0_int (void) interrupt 1
- 253          {
- 254   1          if (open_loop_scheduler_active)
- 255   1          {
- 256   2              OpenLoopTimer0Edge();
- 257   2              return;
- 258   2          }
- 259   1      
- 260   1        TR0 = 0;
- 261   1        TL0 = (65536-92)%256;
- 262   1        TH0 = (65536-92)/256;
- 263   1        TF0 = 0;
- 264   1        count50us++;
- 265   1      
- 266   1        if (!Pulse_time_flag)
- 267   1        {
- 268   2          ET0 = 0;
- 269   2          return;
- 270   2        }
- 271   1      
- 272   1        if (!double_pluse_flag)
- 273   1        {
- 274   2          if (count50us >= Pulse_time)
- 275   2          {
- 276   3            PULSE = 0;
- 277   3            Pulse_time_flag = 0;
- 278   3            TotalPulse_U++;
- 279   3            CurPulse++;
- 280   3            ucDischangingDianJi_T2overflows = 0;
- 281   3            ET0 = 0;
- 282   3            return;
- 283   3          }
- 284   2        }
- 285   1        else
- 286   1        {
- 287   2          if (count50us >= Pulse_time && count50us < Pulse_jiange)
- 288   2            PULSE = 0;
- 289   2          if (count50us >= Pulse_jiange && count50us < (uint)(Pulse_jiange + Pulse_time2))
- 290   2          {
- 291   3            CNL = 0;
- 292   3            PULSE = 1;
- 293   3          }
- 294   2          if (count50us >= (uint)(Pulse_jiange + Pulse_time2))
- 295   2          {
- 296   3            PULSE = 0;
- 297   3            Pulse_time_flag = 0;
- 298   3            TotalPulse_U++;
- 299   3            CurPulse++;
- 300   3            ucDischangingDianJi_T2overflows = 0;
- 301   3            ET0 = 0;
-C51 COMPILER V9.60.0.0   MAIN                                                              12/01/2026 20:51:07 PAGE 6   
+ 252          
+ 253          void T0_int (void) interrupt 1
+ 254          {
+ 255   1          if (open_loop_scheduler_active)
+ 256   1          {
+ 257   2              OpenLoopTimer0Edge();
+ 258   2              return;
+ 259   2          }
+ 260   1      
+ 261   1        TR0 = 0;
+ 262   1        TL0 = (65536-92)%256;
+ 263   1        TH0 = (65536-92)/256;
+ 264   1        TF0 = 0;
+ 265   1        count50us++;
+ 266   1      
+ 267   1        if (!Pulse_time_flag)
+ 268   1        {
+ 269   2          ET0 = 0;
+ 270   2          return;
+ 271   2        }
+ 272   1      
+ 273   1        if (!double_pluse_flag)
+ 274   1        {
+ 275   2          if (count50us >= Pulse_time)
+ 276   2          {
+ 277   3            PULSE = 0;
+ 278   3            Pulse_time_flag = 0;
+ 279   3            TotalPulse_U++;
+ 280   3            CurPulse++;
+ 281   3            ucDischangingDianJi_T2overflows = 0;
+ 282   3            ET0 = 0;
+ 283   3            return;
+ 284   3          }
+ 285   2        }
+ 286   1        else
+ 287   1        {
+ 288   2          if (count50us >= Pulse_time && count50us < Pulse_jiange)
+ 289   2            PULSE = 0;
+ 290   2          if (count50us >= Pulse_jiange && count50us < (uint)(Pulse_jiange + Pulse_time2))
+ 291   2          {
+ 292   3            CNL = 0;
+ 293   3            PULSE = 1;
+ 294   3          }
+ 295   2          if (count50us >= (uint)(Pulse_jiange + Pulse_time2))
+ 296   2          {
+ 297   3            PULSE = 0;
+ 298   3            Pulse_time_flag = 0;
+ 299   3            TotalPulse_U++;
+ 300   3            CurPulse++;
+ 301   3            ucDischangingDianJi_T2overflows = 0;
+C51 COMPILER V9.60.0.0   MAIN                                                              12/03/2026 14:52:43 PAGE 6   
 
- 302   3            return;
- 303   3          }
- 304   2        }
- 305   1        TR0 = 1;
- 306   1      }
- 307          
- 308          /*TF2Òç³öÊ±¼äÎª0.03555556s£¬T2×ßÒ»²½Ê±¼äÎª0.542us£¬5hz-20hzµç»úÖÜÆÚÎª200--50ms*/
- 309          void T2_int (void) interrupt 5
- 310          {
- 311   1          if (open_loop_scheduler_active)
- 312   1          {
- 313   2              OpenLoopTimer2Tick();
- 314   2              return;
- 315   2          }
- 316   1      
+ 302   3            ET0 = 0;
+ 303   3            return;
+ 304   3          }
+ 305   2        }
+ 306   1        TR0 = 1;
+ 307   1      }
+ 308          
+ 309          /*TF2Òç³öÊ±¼äÎª0.03555556s£¬T2×ßÒ»²½Ê±¼äÎª0.542us£¬5hz-20hzµç»úÖÜÆÚÎª200--50ms*/
+ 310          void T2_int (void) interrupt 5
+ 311          {
+ 312   1          if (open_loop_scheduler_active)
+ 313   1          {
+ 314   2              OpenLoopTimer2Tick();
+ 315   2              return;
+ 316   2          }
  317   1      
- 318   1        if ( biChoiceT2Fun==T2Fun1 )
- 319   1        {
- 320   2          if (capture==T2MeasureSpeed)
- 321   2          {
- 322   3            if ( TF2==1 )/*Timer2  OverFlow65536*12/22118400=0.035555s*/
- 323   3            {
- 324   4              nb_overflows++;/*Òç³ö¼ÆÊýÔö1£¬
- 325   4              */
- 326   4            }
- 327   3            if ( EXF2==1 )/*P1.1  ²úÉú¸ºÌø±ä*/
- 328   3            {
- 329   4               ucSamples++;/*²ÉÑù¼ÆÊýÔö1*/
- 330   4               nb_overflows_old +=nb_overflows;/*±£´æÒç³ö¼ÆÊý*/
- 331   4               nb_overflows=0x0000;/*Çå³ýÒç³ö¼ÆÊý*/
- 332   4               
- 333   4               if(ucSamples==1){
- 334   5                nb_overflows_old=0;      
- 335   5                RCAP2_old = RCAP2H;
- 336   5                RCAP2_old=(RCAP2_old<<8)&0xFF00;
- 337   5                RCAP2_old |= RCAP2L;
- 338   5               }else if(ucSamples==7){
- 339   5                EXEN2=0;          
- 340   5               }
- 341   4            }
- 342   3            EXF2=0;/*Çå³ýTimer2  Íâ²¿ÊÂ¼þ±êÖ¾*/
- 343   3            TF2 = 0;/*Çå³ýTimer2  Òç³ö±êÖ¾*/
- 344   3          }
- 345   2          else if(capture==T2SpringDischarge_DingWei)
- 346   2          {
- 347   3            if ( EXF2==1)/*P1.1  ²úÉú¸ºÌø±ä*/
- 348   3            {
- 349   4              CNL=0;                //ÄÜÁ¿·´À¡´ò¿ªÓÐÐ§
- 350   4              count50us=0;        //·Åµç¼ÆÊ±ÇåÁã
- 351   4              onecheck_flag=1;      //·´À¡Ö»²É¼¯Ò»´Î±êÖ¾
- 352   4              Pulse_time_flag=1;      //·Åµç±êÖ¾
- 353   4              TL0 = (65536-92)%256;     //ÏµÍ³Ê±ÖÓ12·ÖÆµ ×÷Îª¶¨Ê±Æ÷0Ê±ÖÓÔ´             
- 354   4              TH0 = (65536-92)/256;     //¾«¶È¿ÉÒÔÂú×ã   ´Ë¶¨Ê±Îª50us£¬×¼È·ÊýÎª49.945us   ¾«¶È1%
- 355   4      //        if(Select_Laser==ALight){                      
- 356   4      //          adstart(1);  //aÂ·µçÑ¹¼ì²â   
- 357   4      //          }else if(Select_Laser == BLight){
- 358   4      //          adstart(2);  //bÂ·µçÑ¹¼ì²â 
- 359   4      //        }
- 360   4      //      Delay(200);       //5msÑÓÊ±
- 361   4              PULSE=1;    //·ÅµçÇ°ÑØ
- 362   4              ET0 = 1;
- 363   4              TR0 = 1;/*Æô¶¯·ÅµçÑÓÊ±*/
-C51 COMPILER V9.60.0.0   MAIN                                                              12/01/2026 20:51:07 PAGE 7   
+ 318   1      
+ 319   1        if ( biChoiceT2Fun==T2Fun1 )
+ 320   1        {
+ 321   2          if (capture==T2MeasureSpeed)
+ 322   2          {
+ 323   3            if ( TF2==1 )/*Timer2  OverFlow65536*12/22118400=0.035555s*/
+ 324   3            {
+ 325   4              nb_overflows++;/*Òç³ö¼ÆÊýÔö1£¬
+ 326   4              */
+ 327   4            }
+ 328   3            if ( EXF2==1 )/*P1.1  ²úÉú¸ºÌø±ä*/
+ 329   3            {
+ 330   4               ucSamples++;/*²ÉÑù¼ÆÊýÔö1*/
+ 331   4               nb_overflows_old +=nb_overflows;/*±£´æÒç³ö¼ÆÊý*/
+ 332   4               nb_overflows=0x0000;/*Çå³ýÒç³ö¼ÆÊý*/
+ 333   4               
+ 334   4               if(ucSamples==1){
+ 335   5                nb_overflows_old=0;      
+ 336   5                RCAP2_old = RCAP2H;
+ 337   5                RCAP2_old=(RCAP2_old<<8)&0xFF00;
+ 338   5                RCAP2_old |= RCAP2L;
+ 339   5               }else if(ucSamples==7){
+ 340   5                EXEN2=0;          
+ 341   5               }
+ 342   4            }
+ 343   3            EXF2=0;/*Çå³ýTimer2  Íâ²¿ÊÂ¼þ±êÖ¾*/
+ 344   3            TF2 = 0;/*Çå³ýTimer2  Òç³ö±êÖ¾*/
+ 345   3          }
+ 346   2          else if(capture==T2SpringDischarge_DingWei)
+ 347   2          {
+ 348   3            if ( EXF2==1)/*P1.1  ²úÉú¸ºÌø±ä*/
+ 349   3            {
+ 350   4              CNL=0;                //ÄÜÁ¿·´À¡´ò¿ªÓÐÐ§
+ 351   4              count50us=0;        //·Åµç¼ÆÊ±ÇåÁã
+ 352   4              onecheck_flag=1;      //·´À¡Ö»²É¼¯Ò»´Î±êÖ¾
+ 353   4              Pulse_time_flag=1;      //·Åµç±êÖ¾
+ 354   4              TL0 = (65536-92)%256;     //ÏµÍ³Ê±ÖÓ12·ÖÆµ ×÷Îª¶¨Ê±Æ÷0Ê±ÖÓÔ´             
+ 355   4              TH0 = (65536-92)/256;     //¾«¶È¿ÉÒÔÂú×ã   ´Ë¶¨Ê±Îª50us£¬×¼È·ÊýÎª49.945us   ¾«¶È1%
+ 356   4      //        if(Select_Laser==ALight){                      
+ 357   4      //          adstart(1);  //aÂ·µçÑ¹¼ì²â   
+ 358   4      //          }else if(Select_Laser == BLight){
+ 359   4      //          adstart(2);  //bÂ·µçÑ¹¼ì²â 
+ 360   4      //        }
+ 361   4      //      Delay(200);       //5msÑÓÊ±
+ 362   4              PULSE=1;    //·ÅµçÇ°ÑØ
+ 363   4              ET0 = 1;
+C51 COMPILER V9.60.0.0   MAIN                                                              12/03/2026 14:52:43 PAGE 7   
 
- 364   4      
- 365   4              TR2 = 0;  //¹Ø±Õ¶¨Ê±Æ÷2£¬·ÀÖ¹¸ÉÈÅÔÙ´Î´¥·¢·Åµç
- 366   4              ET2 = 0;                    
- 367   4              EXEN2=0;      //½ûÖ¹Òý½Å²¶»ñ¹¦ÄÜ  
- 368   4              Clamp_flag=1;
- 369   4      
- 370   4              
- 371   4            }
- 372   3            if ( TF2==1 )/*Timer2  OverFlow*/
- 373   3            {
- 374   4              ucDischangingDianJi_T2overflows++;
- 375   4            }
- 376   3            EXF2 = 0;
- 377   3            TF2 = 0;
- 378   3          }
- 379   2        }
- 380   1        else                    //µç»ú¹ÊÕÏ¼ì²â
- 381   1        {
- 382   2          if ( TF2==1 )/*Timer2  OverFlow:0.0355555s*/
- 383   2          {
- 384   3            uiT2OverFlows++;
- 385   3          }
- 386   2          if ( EXF2==1 )/*P1.1  ²úÉú¸ºÌø±ä*/
- 387   2          {
- 388   3            uiT2OverFlows = 0x00;
- 389   3          }
- 390   2          EXF2=0;/*Çå³ýTimer2  Íâ²¿ÊÂ¼þ±êÖ¾*/
- 391   2          TF2 = 0;/*Çå³ýTimer2  Òç³ö±êÖ¾*/
- 392   2        }
- 393   1      }
- 394          
+ 364   4              TR0 = 1;/*Æô¶¯·ÅµçÑÓÊ±*/
+ 365   4      
+ 366   4              TR2 = 0;  //¹Ø±Õ¶¨Ê±Æ÷2£¬·ÀÖ¹¸ÉÈÅÔÙ´Î´¥·¢·Åµç
+ 367   4              ET2 = 0;                    
+ 368   4              EXEN2=0;      //½ûÖ¹Òý½Å²¶»ñ¹¦ÄÜ  
+ 369   4              Clamp_flag=1;
+ 370   4      
+ 371   4              
+ 372   4            }
+ 373   3            if ( TF2==1 )/*Timer2  OverFlow*/
+ 374   3            {
+ 375   4              ucDischangingDianJi_T2overflows++;
+ 376   4            }
+ 377   3            EXF2 = 0;
+ 378   3            TF2 = 0;
+ 379   3          }
+ 380   2        }
+ 381   1        else                    //µç»ú¹ÊÕÏ¼ì²â
+ 382   1        {
+ 383   2          if ( TF2==1 )/*Timer2  OverFlow:0.0355555s*/
+ 384   2          {
+ 385   3            uiT2OverFlows++;
+ 386   3          }
+ 387   2          if ( EXF2==1 )/*P1.1  ²úÉú¸ºÌø±ä*/
+ 388   2          {
+ 389   3            uiT2OverFlows = 0x00;
+ 390   3          }
+ 391   2          EXF2=0;/*Çå³ýTimer2  Íâ²¿ÊÂ¼þ±êÖ¾*/
+ 392   2          TF2 = 0;/*Çå³ýTimer2  Òç³ö±êÖ¾*/
+ 393   2        }
+ 394   1      }
  395          
- 396          void T3_int (void) interrupt 14
- 397          {
- 398   1        TMR3CN   &= 0x7F;
- 399   1        open_loop_10ms_tick++;
- 400   1        if (ds18_age_ticks < 255) ds18_age_ticks++;
- 401   1        am2302_timeflg++;
- 402   1        if(am2302_timeflg>=50){
- 403   2           am2302_timeflg=0;
- 404   2         am2302flg=1;
- 405   2         if(fls_flag){
- 406   3          if(LD_flg){
- 407   4            Pwm_LD(0);
- 408   4            LD_flg=0;
- 409   4          }else{
- 410   4            Pwm_LD(pwm_ld_data);
- 411   4            LD_flg=1;
- 412   4          }
- 413   3        }
- 414   2         
- 415   2        }
- 416   1        if(Clamp_flag){
- 417   2         CLAMP=1;
- 418   2         Clamp_flag=0;
- 419   2      
- 420   2        }else{
- 421   2         CLAMP=0;
- 422   2        }
- 423   1      
- 424   1      }
- 425          
-C51 COMPILER V9.60.0.0   MAIN                                                              12/01/2026 20:51:07 PAGE 8   
+ 396          
+ 397          void T3_int (void) interrupt 14
+ 398          {
+ 399   1        TMR3CN   &= 0x7F;
+ 400   1        open_loop_10ms_tick++;
+ 401   1        if (ds18_age_ticks < 255) ds18_age_ticks++;
+ 402   1        am2302_timeflg++;
+ 403   1        if(am2302_timeflg>=50){
+ 404   2           am2302_timeflg=0;
+ 405   2         am2302flg=1;
+ 406   2         if(fls_flag){
+ 407   3          if(LD_flg){
+ 408   4            Pwm_LD(0);
+ 409   4            LD_flg=0;
+ 410   4          }else{
+ 411   4            Pwm_LD(pwm_ld_data);
+ 412   4            LD_flg=1;
+ 413   4          }
+ 414   3        }
+ 415   2         
+ 416   2        }
+ 417   1        if(Clamp_flag){
+ 418   2         CLAMP=1;
+ 419   2         Clamp_flag=0;
+ 420   2      
+ 421   2        }else{
+ 422   2         CLAMP=0;
+ 423   2        }
+ 424   1      
+ 425   1      }
+C51 COMPILER V9.60.0.0   MAIN                                                              12/03/2026 14:52:43 PAGE 8   
 
  426          
  427          
@@ -476,10 +476,11 @@ line level    source
  451          
  452          
  453          
+ 454          
 
 
 MODULE INFORMATION:   STATIC OVERLAYABLE
-   CODE SIZE        =   1470    ----
+   CODE SIZE        =   1473    ----
    CONSTANT SIZE    =   ----    ----
    XDATA SIZE       =    255       3
    PDATA SIZE       =   ----    ----

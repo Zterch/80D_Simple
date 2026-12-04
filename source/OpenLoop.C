@@ -10,8 +10,18 @@ volatile bit open_loop_fault = 0;
 volatile uchar open_loop_pulse_stage = 0;  /* 1 first pulse, 2 gap, 3 second pulse */
 volatile bit normal_drain_active = 0;
 volatile uchar normal_drain_emitted = 0;
+volatile bit normal_drain_auto = 0;
+volatile bit normal_drain_done = 0;
+static uchar drain_goal;
+static uint idata drain_remaining;
 static uchar simmer_stamp;
 static bit saved_pt0;
+static bit first_trigger_pending;
+/* First-trigger diagnostic:100us units and reason bits1=charge,2=DS18bus.
+ * Read after pedal release; reset on each new pulse scheduler start.
+ */
+volatile uint idata ol_diag_first_wait_ticks = 0;
+volatile uchar ol_diag_first_wait_reason = 0;
 static uint idata reload_first;
 static uint idata reload_gap;
 static uint idata reload_second;
@@ -47,6 +57,9 @@ void OpenLoopStopPulses(void)
     if (open_loop_scheduler_active) PT0 = saved_pt0;
     open_loop_scheduler_active = 0;
     normal_drain_active = 0;
+    normal_drain_auto = 0;
+    normal_drain_done = 0;
+    first_trigger_pending = 0;
     CCDFD = 1;
     CNL = 1;                /* Energy feedback integrator is unused. */
 }
@@ -133,6 +146,9 @@ void OpenLoopStartPulses(void)
     ol_diag_second_ticks = (uint)(65536UL - reload_second);
     ol_diag_gap_ticks = double_pluse_flag ? (uint)(65536UL - reload_gap) : 0;
     ol_diag_first_count = 0;
+    ol_diag_first_wait_ticks = 0;
+    ol_diag_first_wait_reason = 0;
+    first_trigger_pending = 1;
     ol_diag_second_count = 0;
     ol_diag_second_not_ready_count = 0;
     ol_diag_first_end_ready = 0;
@@ -161,17 +177,22 @@ void OpenLoopStartPulses(void)
     TR2 = 1;
 }
 
-/* Old short discharge: 50 triggers, 200 us high, 10 ms period.
+/* Short discharge: 30..50 periods, 200 us high, 10 ms period.
  * Timer-driven and abortable; charge-ready is deliberately not required for
  * consuming residual charge with a zero charging reference.
  */
-void OpenLoopStartDrain(void)
+void OpenLoopStartDrain(uchar periods, bit automatic)
 {
     normal_parameters_pending = 1;
     OpenLoopStartPulses();
     if (!open_loop_scheduler_active) { normal_parameters_pending = 0; return; }
     normal_drain_emitted = 0;
     reload_first = (uint)(65536UL - 369UL);
+    if (periods < 30) periods = 30;
+    if (periods > 50) periods = 50;
+    drain_goal = periods;
+    drain_remaining = ((uint)periods * 10017UL + 50) / 100;
+    normal_drain_auto = automatic;
     normal_drain_active = 1;
     open_loop_frequency = 100;
     open_loop_phase = 9917;
@@ -205,7 +226,8 @@ void OpenLoopTimer2Tick(void)
             return;
         }
     }
-    if (!(P4 & 0x40) || !(P6 & 0x02) || CYR_A != YR_Open)
+    if ((normal_drain_active && normal_drain_auto ? (P4 & 0x40) : !(P4 & 0x40)) ||
+        !(P6 & 0x02) || CYR_A != YR_Open)
     {
         PULSE = 0;
         ET0 = 0;
@@ -218,19 +240,33 @@ void OpenLoopTimer2Tick(void)
     }
     if (open_loop_fault) return;
     if (normal_flow_active && normal_parameters_pending) return;
-    if (normal_drain_active && normal_drain_emitted >= 50) return;
+    if (normal_drain_active)
+    {
+        if (drain_remaining) drain_remaining--;
+        else normal_drain_done = 1;
+        if (normal_drain_done || normal_drain_emitted >= drain_goal) return;
+    }
     if (!normal_flow_active && engineering_voltage_pending) return;
     if (open_loop_pulse_stage == 2)
     {
         if (!(P6 & 0x10)) ol_diag_gap_saw_not_ready = 1;
         else if (ol_diag_gap_saw_not_ready) ol_diag_gap_ready_returned = 1;
     }
-    open_loop_phase += open_loop_frequency;
-    if (open_loop_phase >= 10017)
+    /* Before the first group, retry readiness every100us instead of waiting
+     * another full frequency period after one missed ready observation.
+     * Later groups retain the requested periodic upper rate.
+     */
+    if (!first_trigger_pending) open_loop_phase += open_loop_frequency;
+    if (first_trigger_pending || open_loop_phase >= 10017)
     {
-        open_loop_phase -= 10017;
+        if (!first_trigger_pending) open_loop_phase -= 10017;
         if (!Pulse_time_flag && !ds18_bus_busy && ((P6 & 0x10) || normal_drain_active))
         {
+            if (first_trigger_pending)
+            {
+                first_trigger_pending = 0;
+                open_loop_phase = 0;
+            }
             ol_diag_first_count++;
             if (normal_drain_active) normal_drain_emitted++;
             if (normal_flow_active && product_actual_pulses < 0xFFFFFFFEUL) product_actual_pulses++;
@@ -243,6 +279,12 @@ void OpenLoopTimer2Tick(void)
             ET0 = 1;
             PULSE = 1;
             TR0 = 1;
+        }
+        else if (first_trigger_pending)
+        {
+            if (ol_diag_first_wait_ticks < 65535) ol_diag_first_wait_ticks++;
+            ol_diag_first_wait_reason = (!(P6 & 0x10) && !normal_drain_active ? 1 : 0) |
+                (ds18_bus_busy ? 2 : 0);
         }
     }
 }
@@ -265,7 +307,9 @@ void OpenLoopTimer0Edge(void)
             return;
         }
     }
-    if (!Pulse_time_flag || !(P4 & 0x40) || !(P6 & 0x02) || CYR_A != YR_Open)
+    if (!Pulse_time_flag ||
+        (normal_drain_active && normal_drain_auto ? (P4 & 0x40) : !(P4 & 0x40)) ||
+        !(P6 & 0x02) || CYR_A != YR_Open)
     {
         ET0 = 0;
         Pulse_time_flag = 0;

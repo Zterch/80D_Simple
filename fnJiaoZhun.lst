@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 1   
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE FNJIAOZHUN
@@ -62,7 +62,7 @@ line level    source
   52   5                          MF_6_SheZhiQuXian(); 
   53   5                      }
   54   4                      break;
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 2   
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 2   
 
   55   4                      case 0xA0:
   56   4                      {  
@@ -126,7 +126,7 @@ line level    source
  114   3                  
  115   3                }
  116   3                else
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 3   
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 3   
 
  117   3                {
  118   3                  fls_flag = 0;
@@ -190,7 +190,7 @@ line level    source
  176   4                {
  177   5                  jsy_flag = 1;                                     
  178   5                  Alarm(sound3);        // 使用ISD1110报警   仅响一声
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 4   
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 4   
 
  179   5                  if(Uart_rfread()){
  180   6                    onf_flag=0;
@@ -254,7 +254,7 @@ line level    source
               {
                   //步进电机
                   uint ddd=0;
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 5   
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 5   
 
                 Flag_Flow =  Flag_JiaoZhun;
               //  uchar MF_2_Frequency=5; 
@@ -318,7 +318,7 @@ line level    source
                           break;
                       }
                       /*设置信号屏蔽字*/
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 6   
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 6   
 
                       else if (rbuf[8]==0x68)
                       {
@@ -382,7 +382,7 @@ line level    source
  362   1          // 刷新到屏幕
  363   1          fnShowMaskByte(); 
  364   1          
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 7   
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 7   
 
  365   1          // 初始化 Y/N 文本显示
  366   1          UART0_Senddata(0x5a); UART0_Senddata(0xa5); UART0_Senddata(0x05);
@@ -446,7 +446,7 @@ line level    source
  424   4                      break;                // 退出当前函数
  425   4                  }
  426   3              }
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 8   
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 8   
 
  427   2          }
  428   1      }
@@ -510,7 +510,7 @@ line level    source
  486          {
  487            
  488            //设参初始化  
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 9   
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 9   
 
  489            while(1)
  490            {  
@@ -574,7 +574,7 @@ line level    source
  548                    return 3;    //退出开环工作模式
  549                  }
  550                  break;
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 10  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 10  
 
  551                  case 0x73://设置频率+ 
  552                  {
@@ -638,7 +638,7 @@ line level    source
  610                        {                             //频率加越界
  611          //                Alarm(sound3);
  612                        }
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 11  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 11  
 
  613                      }
  614                     
@@ -702,7 +702,7 @@ line level    source
  672                        {
  673                          SetFrequency -=2;       //12~40hz 频率减2
  674          
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 12  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 12  
 
  675                        }
  676                        else if(SetFrequency>5)
@@ -766,7 +766,7 @@ line level    source
  734                    
  735                  }
  736                  break;
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 13  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 13  
 
  737          
  738                  case 0x78://设置B路电压- 
@@ -830,7 +830,7 @@ line level    source
  796                      gzall_flag = 0;
  797                      CWGZ = GZ_Close;
  798                    }
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 14  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 14  
 
  799                    fnshowDaiJi_JiaoZhun();
  800                  }
@@ -894,7 +894,7 @@ line level    source
  858                  break;
  859          
  860                  case 0x80:// 首脉宽  
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 15  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 15  
 
  861                  {
  862                      Pulse_time++;
@@ -958,7 +958,7 @@ line level    source
  920          }
  921          */
  922          
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 16  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 16  
 
  923          /*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
  924          
@@ -1022,7 +1022,7 @@ line level    source
  982   1          buf[2] = 16 + 3; // 固定发送长度: 16字节数据 + 3字节控制
  983   1          buf[3] = 0x82; buf[4] = 0x10; buf[5] = 0x32; // 固定地址 0x1032
  984   1          
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 17  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 17  
 
  985   1          // 拷贝传入的文本
  986   1          for(i = 0; i < len && i < 16; i++) {
@@ -1086,7 +1086,7 @@ line level    source
 1044   1          fnDischangVolt_OutPut_uiA(0);
 1045   1          fnDischangVolt_OutPut_uiB(0);
 1046   1          
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 18  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 18  
 
 1047   1          // 1. 进页面清空所有串口残留
 1048   1          RevCount = 0;
@@ -1150,7 +1150,7 @@ line level    source
 1105   4                          break;
 1106   4      
 1107   4                      case 0x82: // 准备 (触发进入准备页面)
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 19  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 19  
 
 1108   4                          EngineeringNormalizePulses();
 1109   4                          VP_Volt = engineering_test_voltage;
@@ -1214,7 +1214,7 @@ line level    source
 1167                  switch ( rbuf[8] )
 1168                  {
 1169                    case 0x71:// 返回  可能需要修改更多参数 
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 20  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 20  
 
 1170                    {
 1171                      CWGZ = GZ_Close;
@@ -1278,7 +1278,7 @@ line level    source
 1229          //      if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
 1230          //      {
 1231          //        Delay_100us();
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 21  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 21  
 
 1232          //        P5status = P5;
 1233          //        if (SLQSL_A==SLQSL_obstruct||SLQSL_B==SLQSL_obstruct )
@@ -1342,7 +1342,7 @@ line level    source
 1291                      CB = 1;
 1292                      Select_Laser=BLight;
 1293                    }
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 22  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 22  
 
 1294                  }else{
 1295                    if( double_pluse_flag )
@@ -1406,7 +1406,7 @@ line level    source
 1353                  ET2 = 1;
 1354                  TR2 = 1;
 1355                  EXF2 = 0;   //很重要的清除边沿中断标志位
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 23  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 23  
 
 1356                  TF2 = 0;
 1357                }
@@ -1470,7 +1470,7 @@ line level    source
 1415                          Select_Laser=BLight;
 1416                        }else if(Select_Laser == BLight){
 1417                          CA = 1;
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 24  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 24  
 
 1418                          CB = 0;
 1419                          Select_Laser=ALight;
@@ -1534,7 +1534,7 @@ line level    source
 1477   1          uchar info;
 1478   1          uchar last_info = 255;
 1479   1          bit pedal_released = 0;
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 25  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 25  
 
 1480   1          bit fault_latched = 0;
 1481   1      
@@ -1598,7 +1598,7 @@ line level    source
 1539   4                      Update_Hz_Vt_Display();
 1540   4                  }
 1541   3              }
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 26  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 26  
 
 1542   2      
 1543   2              P4status = P4;
@@ -1639,7 +1639,7 @@ line level    source
 1578   4                      case 1: Update_IFO_Text("RELEASE PEDAL", 13); break;
 1579   4                      case 2: Update_IFO_Text("WAIT SIMMER", 11); break;
 1580   4                      case 3: Update_IFO_Text("ZERO VOLTAGE", 12); break;
-1581   4                      case 4: Update_IFO_Text("WAIT CHARGE", 11); break;
+1581   4                      case 4: Update_IFO_Text("", 0); break; /* Clear charging progress prompt only. */
 1582   4                      case 5: Update_IFO_Text("WORKING", 7); break;
 1583   4                      default: Update_IFO_Text("READY", 5); break;
 1584   4                  }
@@ -1662,7 +1662,7 @@ line level    source
 1601            LCDqudong6_AorB();
 1602            LCDqudong6_LorS();
 1603            
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 27  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 27  
 
 1604            SetFrequency = 8;
 1605            LCDqudong6_pinlv();
@@ -1726,7 +1726,7 @@ line level    source
 1663                        SetFrequency=8;
 1664                      } 
 1665                  
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 28  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 28  
 
 1666                    }
 1667                    LCDqudong6_pinlv();
@@ -1790,7 +1790,7 @@ line level    source
 1725                        SetEnergy_left = EnerStep53;
 1726                      }
 1727                      else if (SetEnergy_left==EnerStep53)
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 29  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 29  
 
 1728                      {
 1729                        SetEnergy_left = EnerStep05;
@@ -1854,7 +1854,7 @@ line level    source
 1787          
 1788                    change_picture(0x07);
 1789                    break;
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 30  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 30  
 
 1790                                
 1791                  }
@@ -1918,7 +1918,7 @@ line level    source
 1849                      long_short_pluse_flag = 0;       //短
 1850                    }
 1851                    fnReadEnergyVoltage( SetEnergy_left, SetFrequency );
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 31  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 31  
 
 1852                    LCDqudong6_fankui();         
 1853                    LCDqudong6_LorS();
@@ -1982,7 +1982,7 @@ line level    source
 1911   1        read_data(0xa0,Address_work_info_state_jishu,qushuzu,1);
 1912   1        Delay( 1000 );
 1913   1        work_info_jishu = qushuzu[0];
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 32  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 32  
 
 1914   1      
 1915   1        //读取工作信息存储位置
@@ -2046,7 +2046,7 @@ line level    source
 1973   5                }
 1974   4                while (work_info_jishu_temp){
 1975   5                fnShowwork_info_lishi(work_info_jishu_temp);
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 33  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 33  
 
 1976   5                  work_info_jishu_temp--;
 1977   5      
@@ -2110,7 +2110,7 @@ line level    source
 2033   2      
 2034   2        }
 2035   1      
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 34  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 34  
 
 2036   1      }
 2037          
@@ -2174,7 +2174,7 @@ line level    source
 2095   4                Delay( 1000 );
 2096   4                saveshuzu[0]=baoyang_jishu%256;
 2097   4                write_data(0xa0,Address_baoyang_jishu+1,saveshuzu,1);
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 35  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 35  
 
 2098   4                Delay( 1000 );
 2099   4                baoyang_dangqianjishu();
@@ -2238,7 +2238,7 @@ line level    source
 2157   4              }
 2158   3                      
 2159   3            }   
-C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/01/2026 20:51:06 PAGE 36  
+C51 COMPILER V9.60.0.0   FNJIAOZHUN                                                        12/03/2026 14:52:41 PAGE 36  
 
 2160   2        }
 2161   1      }
@@ -2251,7 +2251,7 @@ line level    source
 
 MODULE INFORMATION:   STATIC OVERLAYABLE
    CODE SIZE        =   5435    ----
-   CONSTANT SIZE    =    227    ----
+   CONSTANT SIZE    =    216    ----
    XDATA SIZE       =     58      35
    PDATA SIZE       =   ----    ----
    DATA SIZE        =   ----    ----

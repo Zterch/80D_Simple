@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   ENGINEERINGTEST                                                   12/01/2026 20:51:05 PAGE 1   
+C51 COMPILER V9.60.0.0   ENGINEERINGTEST                                                   12/03/2026 14:52:39 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE ENGINEERINGTEST
@@ -45,119 +45,122 @@ line level    source
   35   1          engineering_voltage_pending = 0;
   36   1          double_pluse_flag = 0;
   37   1          single_test_width = VP_PulseW;
-  38   1          EngineeringNormalizePulses();
-  39   1          /* Start on the 5 V grid so both directions keep the same fixed step. */
-  40   1          engineering_test_voltage = ((CalcVPVoltage() + 2) / 5) * 5;
-  41   1          VP_Volt = engineering_test_voltage;
-  42   1      }
-  43          
-  44          void EngineeringSelectPulseMode(void)
-  45          {
-  46   1          /* Standby only: seed each test mode from its own calibration page. */
-  47   1          if (!double_pluse_flag)
-  48   1          {
-  49   2              single_test_width = VP_PulseW;
-  50   2              double_pluse_flag = 1;
-  51   2              VP_PulseW = double_curve[1];
-  52   2              Pulse_time2 = (uchar)(double_curve[6] / 50);
-  53   2              Pulse_jiange = (uchar)(double_curve[7] / 50);
-  54   2              engineering_test_voltage = ((ProductVoltage(double_curve[0], 1) + 2) / 5) * 5;
-C51 COMPILER V9.60.0.0   ENGINEERINGTEST                                                   12/01/2026 20:51:05 PAGE 2   
+  38   1          SetFrequency = single_curve_frequency;
+  39   1          EngineeringNormalizePulses();
+  40   1          /* Start on the 5 V grid so both directions keep the same fixed step. */
+  41   1          engineering_test_voltage = ((CalcVPVoltage() + 2) / 5) * 5;
+  42   1          VP_Volt = engineering_test_voltage;
+  43   1      }
+  44          
+  45          void EngineeringSelectPulseMode(void)
+  46          {
+  47   1          /* Standby only: seed each test mode from its own calibration page. */
+  48   1          if (!double_pluse_flag)
+  49   1          {
+  50   2              single_test_width = VP_PulseW;
+  51   2              double_pluse_flag = 1;
+  52   2              VP_PulseW = double_curve[1];
+  53   2              SetFrequency = double_curve_frequency;
+  54   2              Pulse_time2 = (uchar)(double_curve[6] / 50);
+C51 COMPILER V9.60.0.0   ENGINEERINGTEST                                                   12/03/2026 14:52:39 PAGE 2   
 
-  55   2          }
-  56   1          else
-  57   1          {
-  58   2              double_pluse_flag = 0;
-  59   2              VP_PulseW = single_test_width;
-  60   2              engineering_test_voltage = ((CalcVPVoltage() + 2) / 5) * 5;
-  61   2          }
-  62   1          EngineeringNormalizePulses();
-  63   1          VP_Volt = engineering_test_voltage;
-  64   1          Update_Hz_Vt_Display();
-  65   1      }
-  66          
-  67          void EngineeringEndTest(void)
-  68          {
-  69   1          if (double_pluse_flag) VP_PulseW = single_test_width;
-  70   1          double_pluse_flag = 0;
-  71   1      }
-  72          
-  73          void EngineeringApplyVoltage(void)
-  74          {
-  75   1          /* Timer2 refuses new pairs while pending. Finish an existing whole pair
-  76   1           * before changing its charging reference; never write between its pulses.
-  77   1           */
-  78   1          if (engineering_voltage_pending && !Pulse_time_flag)
-  79   1          {
-  80   2              fnDischangVolt_OutPut_uiA(engineering_test_voltage);
-  81   2              engineering_voltage_pending = 0;
-  82   2          }
-  83   1      }
-  84          
-  85          uchar EngineeringAdjustKey(uchar key, uchar ready)
-  86          {
-  87   1          switch (key)
-  88   1          {
-  89   2              case 0x73:
-  90   2                  SetFrequency = SetFrequency >= 60 ? 3 : SetFrequency + 1;
-  91   2                  if (open_loop_scheduler_active) open_loop_frequency = SetFrequency;
-  92   2                  return 1;
-  93   2              case 0x74:
-  94   2                  SetFrequency = SetFrequency <= 3 ? 60 : SetFrequency - 1;
-  95   2                  if (open_loop_scheduler_active) open_loop_frequency = SetFrequency;
-  96   2                  return 1;
-  97   2              case 0x75:
-  98   2              case 0x76:
-  99   2                  /* Inhibit new pairs before changing the 16-bit target. */
- 100   2                  if (ready) engineering_voltage_pending = 1;
- 101   2                  if (key == 0x75)
- 102   2                      engineering_test_voltage = engineering_test_voltage >= 800 ? 0 :
- 103   2                          (engineering_test_voltage > 795 ? 800 : engineering_test_voltage + 5);
- 104   2                  else
- 105   2                      engineering_test_voltage = engineering_test_voltage == 0 ? 800 :
- 106   2                          (engineering_test_voltage < 5 ? 0 : engineering_test_voltage - 5);
- 107   2                  VP_Volt = engineering_test_voltage;
- 108   2                  if (ready) EngineeringApplyVoltage();
- 109   2                  return 1;
- 110   2              case 0x80:
- 111   2                  if (ready) return 0;
- 112   2                  EngineeringNormalizePulses();
- 113   2                  Pulse_time = Pulse_time >= 99 ? 1 : Pulse_time + 1;
- 114   2                  VP_PulseW = (uint)Pulse_time * 50;
+  55   2              Pulse_jiange = (uchar)(double_curve[7] / 50);
+  56   2              engineering_test_voltage = ((ProductVoltage(double_curve[0], 1) + 2) / 5) * 5;
+  57   2          }
+  58   1          else
+  59   1          {
+  60   2              double_pluse_flag = 0;
+  61   2              VP_PulseW = single_test_width;
+  62   2              SetFrequency = single_curve_frequency;
+  63   2              engineering_test_voltage = ((CalcVPVoltage() + 2) / 5) * 5;
+  64   2          }
+  65   1          EngineeringNormalizePulses();
+  66   1          VP_Volt = engineering_test_voltage;
+  67   1          Update_Hz_Vt_Display();
+  68   1      }
+  69          
+  70          void EngineeringEndTest(void)
+  71          {
+  72   1          if (double_pluse_flag) VP_PulseW = single_test_width;
+  73   1          double_pluse_flag = 0;
+  74   1      }
+  75          
+  76          void EngineeringApplyVoltage(void)
+  77          {
+  78   1          /* Timer2 refuses new pairs while pending. Finish an existing whole pair
+  79   1           * before changing its charging reference; never write between its pulses.
+  80   1           */
+  81   1          if (engineering_voltage_pending && !Pulse_time_flag)
+  82   1          {
+  83   2              fnDischangVolt_OutPut_uiA(engineering_test_voltage);
+  84   2              engineering_voltage_pending = 0;
+  85   2          }
+  86   1      }
+  87          
+  88          uchar EngineeringAdjustKey(uchar key, uchar ready)
+  89          {
+  90   1          switch (key)
+  91   1          {
+  92   2              case 0x73:
+  93   2                  SetFrequency = SetFrequency >= 60 ? 3 : SetFrequency + 1;
+  94   2                  if (open_loop_scheduler_active) open_loop_frequency = SetFrequency;
+  95   2                  return 1;
+  96   2              case 0x74:
+  97   2                  SetFrequency = SetFrequency <= 3 ? 60 : SetFrequency - 1;
+  98   2                  if (open_loop_scheduler_active) open_loop_frequency = SetFrequency;
+  99   2                  return 1;
+ 100   2              case 0x75:
+ 101   2              case 0x76:
+ 102   2                  /* Inhibit new pairs before changing the 16-bit target. */
+ 103   2                  if (ready) engineering_voltage_pending = 1;
+ 104   2                  if (key == 0x75)
+ 105   2                      engineering_test_voltage = engineering_test_voltage >= 800 ? 0 :
+ 106   2                          (engineering_test_voltage > 795 ? 800 : engineering_test_voltage + 5);
+ 107   2                  else
+ 108   2                      engineering_test_voltage = engineering_test_voltage == 0 ? 800 :
+ 109   2                          (engineering_test_voltage < 5 ? 0 : engineering_test_voltage - 5);
+ 110   2                  VP_Volt = engineering_test_voltage;
+ 111   2                  if (ready) EngineeringApplyVoltage();
+ 112   2                  return 1;
+ 113   2              case 0x80:
+ 114   2                  if (ready) return 0;
  115   2                  EngineeringNormalizePulses();
- 116   2                  return 2;
-C51 COMPILER V9.60.0.0   ENGINEERINGTEST                                                   12/01/2026 20:51:05 PAGE 3   
+ 116   2                  Pulse_time = Pulse_time >= 99 ? 1 : Pulse_time + 1;
+C51 COMPILER V9.60.0.0   ENGINEERINGTEST                                                   12/03/2026 14:52:39 PAGE 3   
 
- 117   2              case 0x7A:
- 118   2                  if (ready) return 0;
- 119   2                  EngineeringNormalizePulses();
- 120   2                  Pulse_jiange = Pulse_jiange >= 60 ? 1 : Pulse_jiange + 1;
- 121   2                  return 3;
- 122   2              default: return 0;
- 123   2          }
- 124   1      }
- 125          
- 126          uchar EngineeringToggleMask(uchar key)
- 127          {
- 128   1          uchar mask;
- 129   1          switch (key)
- 130   1          {
- 131   2              case 0x68: mask = 0x02; break;
- 132   2              case 0x69: mask = 0x80; break;
- 133   2              case 0x6A: mask = 0x40; break;
- 134   2              case 0x6B: mask = 0x01; break;
- 135   2              case 0x6C: mask = 0x10; break;
- 136   2              case 0x6D: mask = 0x04; break;
- 137   2              case 0x6E: mask = 0x08; break;
- 138   2              default: return 0;
- 139   2          }
- 140   1          ucMaskByte ^= mask;
- 141   1          return 1;
- 142   1      }
+ 117   2                  VP_PulseW = (uint)Pulse_time * 50;
+ 118   2                  EngineeringNormalizePulses();
+ 119   2                  return 2;
+ 120   2              case 0x7A:
+ 121   2                  if (ready) return 0;
+ 122   2                  EngineeringNormalizePulses();
+ 123   2                  Pulse_jiange = Pulse_jiange >= 60 ? 1 : Pulse_jiange + 1;
+ 124   2                  return 3;
+ 125   2              default: return 0;
+ 126   2          }
+ 127   1      }
+ 128          
+ 129          uchar EngineeringToggleMask(uchar key)
+ 130          {
+ 131   1          uchar mask;
+ 132   1          switch (key)
+ 133   1          {
+ 134   2              case 0x68: mask = 0x02; break;
+ 135   2              case 0x69: mask = 0x80; break;
+ 136   2              case 0x6A: mask = 0x40; break;
+ 137   2              case 0x6B: mask = 0x01; break;
+ 138   2              case 0x6C: mask = 0x10; break;
+ 139   2              case 0x6D: mask = 0x04; break;
+ 140   2              case 0x6E: mask = 0x08; break;
+ 141   2              default: return 0;
+ 142   2          }
+ 143   1          ucMaskByte ^= mask;
+ 144   1          return 1;
+ 145   1      }
 
 
 MODULE INFORMATION:   STATIC OVERLAYABLE
-   CODE SIZE        =    970    ----
+   CODE SIZE        =    994    ----
    CONSTANT SIZE    =   ----    ----
    XDATA SIZE       =      4       4
    PDATA SIZE       =   ----    ----

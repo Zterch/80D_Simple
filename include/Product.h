@@ -23,9 +23,11 @@
 #define MODE_POPCORN 2
 
 extern uchar product_mode;
-/* energy, first width, K, B, computed voltage, base, second width, low gap */
+/* energy, first width, K, B, computed voltage, base, second width, rising spacing */
 extern uint xdata double_curve[8];
-/* fragmentation, dust, cutting(reserved), double first, second, low gap(us) */
+extern uchar double_curve_frequency;
+extern uchar single_curve_frequency;
+/* fragmentation, dust, cutting(reserved), double first, second, rising spacing(us) */
 extern uint xdata mode_widths[6];
 extern ulong product_total_seconds;
 extern ulong product_use_count;
@@ -41,6 +43,8 @@ void EngineeringEndTest(void);
 void ProductInit(void);
 void ProductStatsBoot(void);
 void ProductRecord(ulong groups, uchar frequency);
+extern bit product_defer_records;
+void ProductFlushRecords(void);
 void ProductSelectMode(uchar mode);
 void ProductPreparePulseParams(void);
 uint ProductVoltage(uint energy, uchar paired);

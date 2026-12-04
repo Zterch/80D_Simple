@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 1   
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE UART_RF
@@ -62,7 +62,7 @@ line level    source
   52             0x04, 
   53             COMM_SET_TYPE_AB_OTHER, 
   54             0x41};
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 2   
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 2   
 
   55          unsigned char code COMM_MIFARE1_PCD_REQUEST_[]   //寻卡
   56          = {0X00,0X00,
@@ -126,7 +126,7 @@ line level    source
  114   3            SBUF1= *Ptr_Sendrf++;
  115   3            SendCountrf--;
  116   3            busyrf= 1;
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 3   
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 3   
 
  117   3          } 
  118   2          else
@@ -190,7 +190,7 @@ line level    source
  176   2          }
  177   1        EA = 1;
  178   1      }
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 4   
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 4   
 
  179          
  180          
@@ -254,7 +254,7 @@ line level    source
  238   1        for (cCnt=1000; ((cCnt > 0) && !g_bReceiveOK)>0; cCnt--)  //10ms
  239   1        {
  240   1          Delay(1);
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 5   
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 5   
 
  241   1        }
  242   1        if (((rbufrf[4])!=0) || (0 == cCnt)||(g_bReceiveOK==0))
@@ -318,7 +318,7 @@ line level    source
  300   2        }
  301   1        if (((rbufrf[4])!=0) || (0 == cCnt)||(g_bReceiveOK==0))
  302   1        {
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 6   
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 6   
 
  303   2          return 5;
  304   2        }
@@ -382,7 +382,7 @@ line level    source
  362   1        for (cCnt=1000; ((cCnt > 0) && !g_bReceiveOK)>0; cCnt--)  //10ms
  363   1        {
  364   2          Delay(1);
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 7   
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 7   
 
  365   2        }
  366   1        if (((rbufrf[4])!=0) || (0 == cCnt)||(g_bReceiveOK==0))
@@ -446,7 +446,7 @@ line level    source
  424   2          Delay(1);
  425   2        }
  426   1        if (((rbufrf[4])!=0) || (0 == cCnt)||(g_bReceiveOK==0))
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 8   
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 8   
 
  427   1        {
  428   2          return 8;
@@ -510,7 +510,7 @@ line level    source
  486   1          while(gx_weizhi_temp){  //读取100条光纤序号存储记录，与本次读取序列号作比较
  487   2            
  488   2            read_data(0xa0,Address_gx_info_first+(--gx_weizhi_temp)*8,gx_info_read,8);
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 9   
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 9   
 
  489   2            Delay( 3000 );
  490   2            if(gx_info_read[0]==COMM_MIFARE1_PCD_SELECT_[4]){
@@ -574,7 +574,7 @@ line level    source
  547   8                        gx_weizhi=gx_weizhi_temp;
  548   8                        gx_weizhi_temp=0;
  549   8                        gx_info_read[4]=data_rf[10];
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 10  
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 10  
 
  550   8                        saveshuzu[0] = data_rf[10];
  551   8                        write_data(0xa0,Address_gx_info_first+gx_weizhi*8+4,saveshuzu,1);
@@ -638,7 +638,7 @@ line level    source
  608   3                if(gx_weizhi>99)
  609   3                  gx_weizhi=0;            
  610   3                write_data(0xa0,Address_gx_info_first+gx_weizhi*8,gx_info_read,8);
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 11  
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 11  
 
  611   3                Delay( 1000 );
  612   3                gx_weizhi++;
@@ -702,7 +702,7 @@ line level    source
  669   1          if(gx_ener_restrict==4&&SetFrequency>40){
  670   2            SetFrequency=10;    
  671   2            FlagPara = parachang;     
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 12  
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 12  
 
  672   2          }
  673   1          CalMaxEner_Ho();
@@ -766,7 +766,7 @@ line level    source
  731   5          while(gx_weizhi_temp){  //读取100条光纤序号存储记录，与本次读取序列号作比较
  732   6            
  733   6            read_data(0xa0,Address_gx_info_first+(--gx_weizhi_temp)*8,gx_info_read,8);
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 13  
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 13  
 
  734   6            Delay( 3000 );
  735   6            if(gx_info_read[0]==COMM_MIFARE1_PCD_SELECT_[4]){
@@ -830,7 +830,7 @@ line level    source
  792  12                        gx_weizhi=gx_weizhi_temp;
  793  12                        gx_weizhi_temp=0;
  794  12                        gx_info_read[4]=data_rf[10];
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 14  
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 14  
 
  795  12                        saveshuzu[0] = data_rf[10];
  796  12                        write_data(0xa0,Address_gx_info_first+gx_weizhi*8+4,saveshuzu,1);
@@ -894,7 +894,7 @@ line level    source
  853   7                if(gx_weizhi>99)
  854   7                  gx_weizhi=0;            
  855   7                write_data(0xa0,Address_gx_info_first+gx_weizhi*8,gx_info_read,8);
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 15  
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 15  
 
  856   7                Delay( 1000 );
  857   7                gx_weizhi++;
@@ -958,7 +958,7 @@ line level    source
  914   5          if(gx_ener_restrict==4&&SetFrequency>40){
  915   6            SetFrequency=10;    
  916   6            FlagPara = parachang;     
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 16  
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 16  
 
  917   6          }
  918   5          CalMaxEner_Ho();
@@ -1022,7 +1022,7 @@ line level    source
  976   5                  while(1){
  977   6                    Alarm(sound3);
  978   6                    Delay_1s();
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 17  
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 17  
 
  979   6                  }
  980   5                }
@@ -1086,7 +1086,7 @@ line level    source
 1037   4                
 1038   4                 RF_errojishu2=0;
 1039   4              }
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 18  
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 18  
 
 1040   3              }
 1041   2      
@@ -1150,7 +1150,7 @@ line level    source
 1099          
 1100          
 1101          
-C51 COMPILER V9.60.0.0   UART_RF                                                           12/01/2026 20:51:07 PAGE 19  
+C51 COMPILER V9.60.0.0   UART_RF                                                           12/03/2026 14:52:43 PAGE 19  
 
 1102          
 1103          

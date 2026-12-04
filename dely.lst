@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   DELY                                                              12/01/2026 20:51:06 PAGE 1   
+C51 COMPILER V9.60.0.0   DELY                                                              12/03/2026 14:52:41 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE DELY
@@ -62,7 +62,7 @@ line level    source
   52   1        Delay_1s();
   53   1        Delay_1s();
   54   1        Delay_1s();
-C51 COMPILER V9.60.0.0   DELY                                                              12/01/2026 20:51:06 PAGE 2   
+C51 COMPILER V9.60.0.0   DELY                                                              12/03/2026 14:52:41 PAGE 2   
 
   55   1        Delay_1s();
   56   1        return;

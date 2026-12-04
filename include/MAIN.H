@@ -53,6 +53,8 @@ void OpenLoopSimmerOff(void);
 void OpenLoopSimmerStart(void);
 void OpenLoopSimmerService(void);
 void OpenLoopTimer2Tick(void);
+extern volatile uint idata ol_diag_first_wait_ticks;
+extern volatile uchar ol_diag_first_wait_reason;
 void OpenLoopTimer0Edge(void);
 
 

@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 1   
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE INITIALIZE
@@ -62,7 +62,7 @@ line level    source
   52          void Port_IO_Init()
   53          {
   54   1          P1MDOUT   = 0x00;   // P1为开漏输出
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 2   
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 2   
 
   55   1          P2MDOUT   = 0x00;   // P2为开漏输出  
   56   1          P3MDOUT   = 0x00;   // P3为开漏输出
@@ -126,7 +126,7 @@ line level    source
  114                //IP=0x02;
  115          }   */
  116          
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 3   
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 3   
 
  117          
  118          /*zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzterch*/
@@ -190,7 +190,7 @@ line level    source
                 }
                 else
                 {
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 4   
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 4   
 
                   SetFrequency_double = 3;
                 }
@@ -254,7 +254,7 @@ line level    source
                 {
                   if((temp>=minEner)&&(temp<=maxEner))
                   {
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 5   
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 5   
 
                         /*此处未限制能量*/
                        SetEnergy_right = temp;
@@ -318,7 +318,7 @@ line level    source
                 TotalJoule_U = (ulong)qushuzu[0]*65536 + TotalJoule_U;
                 read_data(0xa0,Address_TJ_U_HH+2,qushuzu,1);
                 Delay( 1000 );
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 6   
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 6   
 
                 TotalJoule_U = (ulong)qushuzu[0]*256 + TotalJoule_U;
                 read_data(0xa0,Address_TJ_U_HH+3,qushuzu,1);
@@ -382,7 +382,7 @@ line level    source
                   Delay( 2000 );
                    }
                 }
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 7   
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 7   
 
               
                 //读取本次开机时间且存入24c64
@@ -446,7 +446,7 @@ line level    source
                 Delay( 1000 );
                 ucMaskByte = qushuzu[0];
               
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 8   
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 8   
 
                 if (MB_SGX==Check_Disable)    //只能屏蔽光纤50次
                 {
@@ -510,7 +510,7 @@ line level    source
                   while(1)
                   {
                       BY_tishi(); 
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 9   
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 9   
 
                       if (rinterrupt==rinterrupt_Yes)
                       {  
@@ -574,7 +574,7 @@ line level    source
  546   4                    P6status=P6;
  547   4                    if (SYR_A==SYR_keep && SYR_B==SYR_keep)
  548   4                    {
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 10  
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 10  
 
  549   5                        Delay(10);
  550   5                        P6status=P6;
@@ -638,7 +638,7 @@ line level    source
  608   4                }
  609   3            }
  610   2            
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 11  
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 11  
 
  611   2            
  612   2            if ( SYR_A==SYR_cancel && SYR_B==SYR_cancel )    //第三次预燃
@@ -702,7 +702,7 @@ line level    source
  670   4                    
  671   4                    if ( SYR_A==SYR_cancel && SYR_B==SYR_cancel )
  672   4                    {
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 12  
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 12  
 
  673   5                      SysFault(33);
  674   5                    }
@@ -766,7 +766,7 @@ line level    source
  732   2          CJDQ = JDQ_Close; //压缩机断电
  733   2          while (1)
  734   2          {
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 13  
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 13  
 
  735   3            Alarm(sound3);
  736   3            Delay_5s();
@@ -830,7 +830,7 @@ line level    source
  794   5                SysFault(53);
  795   5                while (1)
  796   5                {
-C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/01/2026 20:51:07 PAGE 14  
+C51 COMPILER V9.60.0.0   INITIALIZE                                                        12/03/2026 14:52:42 PAGE 14  
 
  797   6                  Alarm(sound3);
  798   6                  Delay_5s();

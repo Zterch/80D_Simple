@@ -306,6 +306,8 @@ void Display_power_left ( uint EnergyByte )
 					
 }
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void Display_Frequency_right ( uchar FrequencyByte )
 {
 	UART0_Senddata(0x5a);
@@ -318,6 +320,8 @@ void Display_Frequency_right ( uchar FrequencyByte )
 	UART0_Senddata(FrequencyByte%10+0x30);									
 																																																					
 }
+#endif
+
 
  void Display_Energy_right ( uchar EnergyByte )
 {
@@ -460,6 +464,8 @@ void fnShowdaiji(void)
 
 }
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void fnShowzhunbei(void)
 {
 	UART0_Senddata(0x5a);
@@ -471,6 +477,8 @@ void fnShowzhunbei(void)
 	UART0_Send("进入准备状态  ",14);
 
 }
+#endif
+
 
 void MF_1fnshow(void){
 
@@ -797,6 +805,8 @@ void fn_TotalPulseJoule(void){
 
 }
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void Display_SetChangVolt_A(uint cc )
 {
 	
@@ -811,7 +821,11 @@ void Display_SetChangVolt_A(uint cc )
 
 	
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void Display_SetChangVolt_B(uint cc )
 {
 	
@@ -825,7 +839,11 @@ void Display_SetChangVolt_B(uint cc )
 	UART0_Senddata(cc%256);
 	
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void MF_5Display_Frequency(uchar cc){
 
     UART0_Senddata(0x5a);
@@ -837,9 +855,13 @@ void MF_5Display_Frequency(uchar cc){
 	UART0_Senddata(0x00);
 	UART0_Senddata(cc);
 }
+#endif
 
 
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void fnshowDaiJi_JiaoZhun(void){
 	uint tt;
     
@@ -940,7 +962,11 @@ void fnshowDaiJi_JiaoZhun(void){
 
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void fnshowzhiliao_JiaoZhun(void){
 
   UART0_Senddata(0x5a);
@@ -959,8 +985,12 @@ void fnshowzhiliao_JiaoZhun(void){
   	UART0_Send("进入准备状态  ",14);  	
 
 }
+#endif
 
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void MF_5Display_FeedBackEnergyVoltA(uint cc){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -971,6 +1001,10 @@ void MF_5Display_FeedBackEnergyVoltA(uint cc){
 	UART0_Senddata(cc/256);
 	UART0_Senddata(cc%256);
 }
+#endif
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void MF_5Display_FeedBackEnergyVoltB(uint cc){
 	UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -981,7 +1015,11 @@ void MF_5Display_FeedBackEnergyVoltB(uint cc){
 	UART0_Senddata(cc/256);
 	UART0_Senddata(cc%256);
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCDqudong6_pinlv (  )
 {	 
 
@@ -996,6 +1034,10 @@ void LCDqudong6_pinlv (  )
 
 
 }
+#endif
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCDqudong6_fankui (  )
 {	
 
@@ -1009,7 +1051,11 @@ void LCDqudong6_fankui (  )
 	UART0_Senddata(uiEner_S%256);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCDqudong6_nengliang (  )
 {	                                  
 
@@ -1028,7 +1074,11 @@ void LCDqudong6_nengliang (  )
 		UART0_Senddata(SetEnergy_left);									
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCDqudong6_unsaved (  )
 {	
 					
@@ -1041,6 +1091,8 @@ void LCDqudong6_unsaved (  )
 	UART0_Send("NO  SAVE",8);									
 										
 }
+#endif
+
 void LCDqudong6_saved (  )
 {	
 
@@ -1054,6 +1106,8 @@ void LCDqudong6_saved (  )
 
 } 
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCDqudong6_double_only (  )
 {	
 
@@ -1068,8 +1122,12 @@ void LCDqudong6_double_only (  )
 	else
 		UART0_Send("Single  ",8);
 
-} 
+}
+#endif
+ 
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCDqudong6_AorB (  )
 {	
 
@@ -1084,7 +1142,11 @@ void LCDqudong6_AorB (  )
 	else
 		UART0_Send("A       ",8);
 
-} 
+}
+#endif
+ 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCDqudong6_LorS (  )
 {	
 
@@ -1099,7 +1161,9 @@ void LCDqudong6_LorS (  )
 	else
 		UART0_Send("Short   ",8);
 
-} 
+}
+#endif
+ 
 
 void LCD_rf (  )
 {	
@@ -1184,6 +1248,8 @@ void MF_Display_2302(void){
 
 }
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void MF_Display_detectA(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1195,7 +1261,11 @@ void MF_Display_detectA(void){
 	UART0_Senddata(detect_VA/256);
 	UART0_Senddata(detect_VA%256);
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void MF_Display_detectB(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1207,8 +1277,12 @@ void MF_Display_detectB(void){
 	UART0_Senddata(detect_VB/256);
 	UART0_Senddata(detect_VB%256);
 }
+#endif
 
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_daiji_qiehuan(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1236,7 +1310,11 @@ void show_daiji_qiehuan(void){
 	UART0_Senddata(207%256);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_zhunbei_qiehuan(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1264,6 +1342,8 @@ void show_zhunbei_qiehuan(void){
 	UART0_Senddata(207%256);
 
 }
+#endif
+
 
 void show_database_qiehuan ( uint cc ){
     
@@ -1320,6 +1400,8 @@ void show_database_qiehuan ( uint cc ){
 
 }
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_ldoff_qiehuan(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1347,7 +1429,11 @@ void show_ldoff_qiehuan(void){
 	UART0_Senddata(520%256);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_ldon_qiehuan(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1375,7 +1461,11 @@ void show_ldon_qiehuan(void){
 	UART0_Senddata(520%256);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_ldshan_qiehuan(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1403,7 +1493,11 @@ void show_ldshan_qiehuan(void){
 	UART0_Senddata(519%256);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_ldheng_qiehuan(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1431,7 +1525,11 @@ void show_ldheng_qiehuan(void){
 	UART0_Senddata(519%256);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_double_qiehuan(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1459,7 +1557,11 @@ void show_double_qiehuan(void){
 	UART0_Senddata(266%256);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_single_qiehuan(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1487,7 +1589,11 @@ void show_single_qiehuan(void){
 	UART0_Senddata(266%256);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_long_qiehuan(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1515,7 +1621,11 @@ void show_long_qiehuan(void){
 	UART0_Senddata(266%256);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_short_qiehuan(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1543,8 +1653,12 @@ void show_short_qiehuan(void){
 	UART0_Senddata(266%256);
 
 }
+#endif
 
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void Display_FeedBackEnergyVolt_left(uint cc,uint dd){
 	UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1573,9 +1687,13 @@ void Display_FeedBackEnergyVolt_left(uint cc,uint dd){
 	Delay( 1000 );
 	
 }
+#endif
 
 
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void Display_FeedBackEnergyVolt_right(uint cc,uint dd){
 	UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -1603,7 +1721,11 @@ void Display_FeedBackEnergyVolt_right(uint cc,uint dd){
 	UART0_Senddata(dd%10+0x30);
 	Delay( 1000 );
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCD_A_ChargeVolt (uint cc)
 {   
     UART0_Senddata(0x5a);
@@ -1618,7 +1740,11 @@ void LCD_A_ChargeVolt (uint cc)
 	UART0_Senddata(cc%10+0x30);
 	UART0_Send("V",1);
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCD_B_ChargeVolt (uint cc)
 {   
    UART0_Senddata(0x5a);
@@ -1633,7 +1759,11 @@ void LCD_B_ChargeVolt (uint cc)
 	UART0_Senddata(cc%10+0x30);
 	UART0_Send("V",1);
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCD_Curing(void)
 {/*    治疗中----	 */
     UART0_Senddata(0x5a);
@@ -1645,7 +1775,11 @@ void LCD_Curing(void)
 	UART0_Send("激光发射中....",14);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCD_Pulsetime ()
 {
 	UART0_Senddata(0x5a);
@@ -1664,7 +1798,11 @@ void LCD_Pulsetime ()
 		UART0_Send("多脉冲模式    ",14);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCD_jiaozhengtime ()
 {
 	UART0_Senddata(0x5a);
@@ -1675,7 +1813,11 @@ void LCD_jiaozhengtime ()
 	UART0_Senddata(0x80);								
 	UART0_Send("请校正系统时间",14);
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCD_caijiaota_left ()
 {/* 请踩下脚踏继续*/
 	UART0_Senddata(0x5a);
@@ -1686,7 +1828,11 @@ void LCD_caijiaota_left ()
 	UART0_Senddata(0x80);								
 	UART0_Send("请踩左踏板继续",14);
 }
+#endif
+
 					 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCD_caijiaota_right ()
 {/* 请踩下脚踏继续*/
 	UART0_Senddata(0x5a);
@@ -1697,7 +1843,11 @@ void LCD_caijiaota_right ()
 	UART0_Senddata(0x80);								
 	UART0_Send("请踩右踏板继续",14);
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCD_clean_caijiaota ()
 {/* 清除显示*/
 	UART0_Senddata(0x5a);
@@ -1709,6 +1859,8 @@ void LCD_clean_caijiaota ()
 	UART0_Send("              ",14);
 
 }
+#endif
+
 
 
 void LCDzhiliaojizijian (  )
@@ -1737,6 +1889,8 @@ void SysFault(uchar i)
 }
 
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCD_WatertemOk(void)
 {/*请按待机按钮恢复正常工作*/
     UART0_Senddata(0x5a);
@@ -1751,6 +1905,8 @@ void LCD_WatertemOk(void)
 	UART0_Send("机键继续",8);
 	
 }
+#endif
+
 void LCD_CloseDoor(void)
 {/*     请关门!          */
 
@@ -1806,6 +1962,8 @@ void LCD_PowerError (void)
 	UART0_Send("电源故障      ",14); 
 }
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCD_SystemAdjust (void)
 {/*    系统调整*/
 
@@ -1818,7 +1976,11 @@ void LCD_SystemAdjust (void)
 	UART0_Send("系统调整中    ",14); 		
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void eeprom_eror (void)
 {
 	UART0_Senddata(0x5a);
@@ -1831,6 +1993,8 @@ void eeprom_eror (void)
 
 		
 }
+#endif
+
 void LCD_DianJi_TingZhuanorTaiMan (void)
 {
 	UART0_Senddata(0x5a);
@@ -2025,6 +2189,8 @@ void fnShowwork_info_lishi(uchar cccc )
 }
 
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void fnShowwork_RH_HJ(void )
 {
     UART0_Senddata(0x5a);
@@ -2046,6 +2212,8 @@ void fnShowwork_RH_HJ(void )
 	Delay( 1000 );
 
 }
+#endif
+
 
 
 void fnShowwork_info_benci(void )
@@ -2281,6 +2449,8 @@ void fnShowwork_database(void )
 }
 
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void fnshowshuiliu_JiaoZhun(void){
     
 	UART0_Senddata(0x5a);
@@ -2292,6 +2462,8 @@ void fnshowshuiliu_JiaoZhun(void){
 	UART0_Send("水流量低      ",14);
 
 }
+#endif
+
 
 void MF_1RFerro(void){
 
@@ -2304,6 +2476,8 @@ void MF_1RFerro(void){
 	UART0_Send("  RF通信异常  ",14);
 }
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_fashe_left(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -2331,7 +2505,11 @@ void show_fashe_left(void){
 	UART0_Senddata(34%256);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_fashe_right(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -2359,7 +2537,11 @@ void show_fashe_right(void){
 	UART0_Senddata(34%256);
 
 }
+#endif
 
+
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void show_fashe_no(void){
     UART0_Senddata(0x5a);
 	UART0_Senddata(0xa5);
@@ -2412,6 +2594,8 @@ void show_fashe_no(void){
 	UART0_Senddata(34%256);
 
 }
+#endif
+
 
 
 void RF_init_qingchu(void){
@@ -2548,6 +2732,8 @@ void GX_shixiaoshow(void){
 	Delay( 1000 );
 }
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void GX_cishushanshuo(void){
 
   UART0_Senddata(0x5a);
@@ -2600,6 +2786,8 @@ void GX_cishushanshuo(void){
 	UART0_Send("次",2);
 	Delay (1000);
 }
+#endif
+
 
 void BY_tishi (void)
 {
@@ -2670,6 +2858,8 @@ void baoyang_gxshu (  )
 
 }
 
+
+#if 0 /* Uncalled legacy UI: no C call sites. */
 void LCD_zengliangtiaojie_xiuzheng (uchar cccc)
 {
 	UART0_Senddata(0x5a);
@@ -2682,6 +2872,8 @@ void LCD_zengliangtiaojie_xiuzheng (uchar cccc)
 	UART0_Senddata(cccc);									
 																																																					
 }
+#endif
+
 
 
 

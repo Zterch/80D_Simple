@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   DS18B20                                                           12/01/2026 20:51:07 PAGE 1   
+C51 COMPILER V9.60.0.0   DS18B20                                                           12/03/2026 14:52:44 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE DS18B20
@@ -62,7 +62,7 @@ line level    source
   52   1          ds18_bus_busy = 0;
   53   1          ds18_age_ticks = 255;
   54   1          ds18_error = 1;
-C51 COMPILER V9.60.0.0   DS18B20                                                           12/01/2026 20:51:07 PAGE 2   
+C51 COMPILER V9.60.0.0   DS18B20                                                           12/03/2026 14:52:44 PAGE 2   
 
   55   1          ds18_state = 0;
   56   1          ds18_stamp = open_loop_10ms_tick - 20;
@@ -126,7 +126,7 @@ line level    source
  114   2              DQ = 1;
  115   2              EA = saved_ea;
  116   2              while ((uchar)(TL4 - start) < 130);
-C51 COMPILER V9.60.0.0   DS18B20                                                           12/01/2026 20:51:07 PAGE 3   
+C51 COMPILER V9.60.0.0   DS18B20                                                           12/03/2026 14:52:44 PAGE 3   
 
  117   2              value >>= 1;
  118   2          }
@@ -190,7 +190,7 @@ line level    source
  176   1           * share local storage unless reentrant: never copy the 16-bit reading
  177   1           * through a shared helper used by foreground and both pulse interrupts.
  178   1           */
-C51 COMPILER V9.60.0.0   DS18B20                                                           12/01/2026 20:51:07 PAGE 4   
+C51 COMPILER V9.60.0.0   DS18B20                                                           12/03/2026 14:52:44 PAGE 4   
 
  179   1          ds18_thermal_state = ds18_temperature10 <= 50 ? 1 : (ds18_temperature10 > 350 ? 2 : 0);
  180   1          temperature_HJ = ds18_temperature10 < 0 ? 0 : (uint)ds18_temperature10;
@@ -254,7 +254,7 @@ line level    source
  238   3                  ds18_valid = 0;
  239   3                  ds18_error = 3;
  240   3              }
-C51 COMPILER V9.60.0.0   DS18B20                                                           12/01/2026 20:51:07 PAGE 5   
+C51 COMPILER V9.60.0.0   DS18B20                                                           12/03/2026 14:52:44 PAGE 5   
 
  241   2              else if (DS18B20_Reset())
  242   2              {

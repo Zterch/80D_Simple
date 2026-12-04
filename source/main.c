@@ -174,9 +174,10 @@ uchar Database (void)
 
 uchar Information(void)
 {
-    NormalFlowStop();
+    NormalFlowHoldStop();
     if (ProductMetrics(UI_MAIN) == UI_PWD)
     {
+        NormalFlowStop();
         normal_flow_active = 0;
         ADC0_Init();
         ProductPasswordPage();

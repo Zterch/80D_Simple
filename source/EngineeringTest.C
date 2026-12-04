@@ -35,6 +35,7 @@ void EngineeringBeginTest(void)
     engineering_voltage_pending = 0;
     double_pluse_flag = 0;
     single_test_width = VP_PulseW;
+    SetFrequency = single_curve_frequency;
     EngineeringNormalizePulses();
     /* Start on the 5 V grid so both directions keep the same fixed step. */
     engineering_test_voltage = ((CalcVPVoltage() + 2) / 5) * 5;
@@ -49,6 +50,7 @@ void EngineeringSelectPulseMode(void)
         single_test_width = VP_PulseW;
         double_pluse_flag = 1;
         VP_PulseW = double_curve[1];
+        SetFrequency = double_curve_frequency;
         Pulse_time2 = (uchar)(double_curve[6] / 50);
         Pulse_jiange = (uchar)(double_curve[7] / 50);
         engineering_test_voltage = ((ProductVoltage(double_curve[0], 1) + 2) / 5) * 5;
@@ -57,6 +59,7 @@ void EngineeringSelectPulseMode(void)
     {
         double_pluse_flag = 0;
         VP_PulseW = single_test_width;
+        SetFrequency = single_curve_frequency;
         engineering_test_voltage = ((CalcVPVoltage() + 2) / 5) * 5;
     }
     EngineeringNormalizePulses();

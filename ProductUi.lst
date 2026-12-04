@@ -1,4 +1,4 @@
-C51 COMPILER V9.60.0.0   PRODUCTUI                                                         12/01/2026 20:51:05 PAGE 1   
+C51 COMPILER V9.60.0.0   PRODUCTUI                                                         12/03/2026 14:52:39 PAGE 1   
 
 
 C51 COMPILER V9.60.0.0, COMPILATION OF MODULE PRODUCTUI
@@ -62,7 +62,7 @@ line level    source
   52   1          {
   53   2              magnitude = ds18_temperature10 < 0 ? -ds18_temperature10 : ds18_temperature10;
   54   2              text[4] = magnitude % 10 + '0';
-C51 COMPILER V9.60.0.0   PRODUCTUI                                                         12/01/2026 20:51:05 PAGE 2   
+C51 COMPILER V9.60.0.0   PRODUCTUI                                                         12/03/2026 14:52:39 PAGE 2   
 
   55   2              text[3] = '.';
   56   2              text[2] = magnitude / 10 % 10 + '0';
@@ -126,7 +126,7 @@ MODULE INFORMATION:   STATIC OVERLAYABLE
    CONSTANT SIZE    =     31    ----
    XDATA SIZE       =      2      25
    PDATA SIZE       =   ----    ----
-C51 COMPILER V9.60.0.0   PRODUCTUI                                                         12/01/2026 20:51:05 PAGE 3   
+C51 COMPILER V9.60.0.0   PRODUCTUI                                                         12/03/2026 14:52:39 PAGE 3   
 
    DATA SIZE        =   ----    ----
    IDATA SIZE       =   ----    ----

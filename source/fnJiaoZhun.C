@@ -1578,7 +1578,7 @@ uchar ZhunBei_JiaoZhun(void)
                 case 1: Update_IFO_Text("RELEASE PEDAL", 13); break;
                 case 2: Update_IFO_Text("WAIT SIMMER", 11); break;
                 case 3: Update_IFO_Text("ZERO VOLTAGE", 12); break;
-                case 4: Update_IFO_Text("WAIT CHARGE", 11); break;
+                case 4: Update_IFO_Text("", 0); break; /* Clear charging progress prompt only. */
                 case 5: Update_IFO_Text("WORKING", 7); break;
                 default: Update_IFO_Text("READY", 5); break;
             }
